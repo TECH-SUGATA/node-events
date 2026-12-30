@@ -75,6 +75,15 @@ header .opts button:hover{transform:none;box-shadow:none}
 .stage{display:grid;place-items:center;width:100%;max-width:560px;aspect-ratio:16/9;margin:auto}
 .stage:has(#intro[hidden]){aspect-ratio:auto;padding:36px 0 28px}.hero .stage:has(#intro[hidden]) + .sound{margin-bottom:4px}
 .hero .stage #after{width:min(70%,280px);animation:appear .8s ease}@keyframes appear{from{opacity:0;transform:scale(.96)}}
+/* compact banner */
+.hero{max-width:680px;margin:18px auto 26px;padding:18px 16px 26px}
+.hero video,.stage{max-width:420px}
+.stage:has(#intro[hidden]){padding:18px 0 14px}
+.hero .stage #after,.hero h1 img{width:min(60%,210px)}
+.hero .tag{margin-top:14px;font-size:clamp(11px,1.6vw,13px)}.tag::before,.tag::after{width:clamp(0px,5vw,48px)}
+.hero .sub{margin:6px 0 12px;font-size:10px}.hero p{font-size:14px;margin-bottom:16px}
+.hero .sound{min-height:32px;padding:4px 14px;font-size:12px}
+.hero button[data-scroll]{min-width:0;min-height:40px;padding:8px 22px;font-size:13px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>

@@ -65,6 +65,8 @@ header .opts button:hover{transform:none;box-shadow:none}
 .tag::before,.tag::after{content:"";width:clamp(0px,7vw,90px);height:1px;background:#77777e}
 .sub{margin:14px 0 26px;color:var(--muted);text-transform:uppercase;letter-spacing:.34em;font-size:clamp(10px,1.6vw,13px)}
 @media (max-width:520px){.tag{letter-spacing:.14em}.tag::before,.tag::after{display:none}.sub{letter-spacing:.14em}}
+.hero{background:#000;padding-top:24px}.hero video{display:block;width:100%;max-width:880px;aspect-ratio:16/9;margin:auto;background:#000}
+.hero .sound{display:block;margin:0 auto;min-height:36px;padding:6px 16px;font:600 13px Inter,system-ui,sans-serif;letter-spacing:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -96,10 +98,18 @@ async function loadEvents(){
   if(!fail(error))events=data;
 }
 
+// the intro plays once; after that the banner shows the logo
+let introShown=false;
+function banner(){
+  if(introShown||matchMedia('(prefers-reduced-motion: reduce)').matches)return `<img src="${WORDMARK}" alt="NODE">`;
+  introShown=true;
+  return `<video id="intro" src="node-intro.mp4" poster="node-intro.jpg" autoplay muted playsinline preload="auto" aria-label="NODE intro video"></video><button class="alt sound" data-sound>Play with sound</button>`;
+}
+
 async function visit(){
   await loadEvents();
   const list=events.filter(e=>!past(e));
-  $('main').innerHTML=`<section class="hero"><h1><img src="${WORDMARK}" width="1370" height="365" alt="NODE"></h1><div class="tag"><span>Connect</span><span>Build</span><span>Launch</span></div><div class="sub">A multidisciplinary community</div><p>Meet people, make things and share what you build. Pick an event and book your seat.</p><button data-scroll>See upcoming events</button></section><div class="grid" id="list">${list.map(card).join('')||'<p>New events are coming soon. Please check back.</p>'}</div><div id="book"></div>`;
+  $('main').innerHTML=`<section class="hero"><h1>${banner()}</h1><div class="tag"><span>Connect</span><span>Build</span><span>Launch</span></div><div class="sub">A multidisciplinary community</div><p>Meet people, make things and share what you build. Pick an event and book your seat.</p><button data-scroll>See upcoming events</button></section><div class="grid" id="list">${list.map(card).join('')||'<p>New events are coming soon. Please check back.</p>'}</div><div id="book"></div>`;
 }
 
 function card(e){
@@ -197,6 +207,7 @@ document.addEventListener('click',async e=>{
     const {error}=await db.from('bookings').update({checked_in:!b.checked_in}).eq('id',b.id); if(!fail(error))render();
   }
   else if(d.poster){ const pick=$('pick'); pick.dataset.id=d.poster; pick.value=''; pick.click() }
+  else if('sound' in d){ const v=$('intro'); v.muted=false; v.currentTime=0; v.play() }
   else if('scroll' in d)$('list').scrollIntoView();
   else if(d.cal)calendar(events.find(x=>x.id==d.cal));
   else if(d.cancel){

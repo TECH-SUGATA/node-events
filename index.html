@@ -33,7 +33,7 @@ form>div{align-self:end}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .err{color:var(--bad);font-weight:600}
 </style>
-<style>body{margin:0}img{max-width:100%}</style>
+<style>body{margin:0}img{max-width:100%}#qr{background:#fff;padding:16px;width:max-content;margin-block:12px}.trap{position:absolute;left:-9999px}</style>
 </head>
 <body>
 <div class="wrap">
@@ -42,6 +42,7 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-spac
 <main id="main"></main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // PASTE YOUR TWO VALUES FROM SUPABASE HERE
 const SUPABASE_URL='https://okrttjdrszjwzfaiywhv.supabase.co';
@@ -68,8 +69,23 @@ async function visit(){
 
 function bookForm(id){
   const e=events.find(x=>x.id==id);
-  $('book').innerHTML=`<div class="panel"><h2>Book: ${esc(e.name)}</h2><form id="bf" data-id="${e.id}"><label>Full name<input id="bn" required maxlength="100"></label><label>Phone<input id="bp" type="tel" required pattern="[0-9+ ]{10,15}"></label><label>Email<input id="bm" type="email" required></label><label>Seats<input id="bq" type="number" min="1" max="${Math.min(10,e.seats-e.booked)}" value="1" required></label><div><button>Confirm booking</button></div></form></div>`;
+  $('book').innerHTML=`<div class="panel"><h2>Book: ${esc(e.name)}</h2><form id="bf" data-id="${e.id}"><label>Full name<input id="bn" required maxlength="100"></label><label>Phone<input id="bp" type="tel" required pattern="[0-9+ ]{10,15}"></label><label>Email<input id="bm" type="email" required></label><label>Seats<input id="bq" type="number" min="1" max="${Math.min(10,e.seats-e.booked)}" value="1" required></label><input id="web" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true"><div><button>Confirm booking</button></div></form></div>`;
   $('book').scrollIntoView({behavior:'smooth'});
+}
+
+function showTicket(code,name,ev){
+  $('book').innerHTML=`<div class="panel"><h3>Booking confirmed</h3><p>${esc(name)}, your ticket for ${esc(ev.name)} on ${day(ev.date)}.</p><div id="qr"></div><p>Ticket code: <b>${esc(code)}</b></p><button id="save">Download ticket</button> <p class="note">Show this at the entrance.</p></div>`;
+  if(window.QRCode)new QRCode($('qr'),{text:code,width:180,height:180}); else $('qr').hidden=true;
+  $('save').onclick=()=>{
+    const c=document.createElement('canvas'), g=c.getContext('2d'), q=$('qr').querySelector('canvas');
+    c.width=600;c.height=760;g.fillStyle='#fff';g.fillRect(0,0,600,760);g.fillStyle='#000';g.textAlign='center';
+    g.font='bold 44px sans-serif';g.fillText('NODE',300,80);
+    g.font='28px sans-serif';g.fillText(ev.name,300,140,560);g.fillText(day(ev.date)+', '+ev.time.slice(0,5),300,185);g.fillText(ev.venue,300,230,560);g.fillText(name,300,285,560);
+    if(q)g.drawImage(q,120,320,360,360);
+    g.font='bold 32px monospace';g.fillText(code,300,730);
+    const l=document.createElement('a');l.href=c.toDataURL('image/png');l.download=code+'.png';l.click();
+  };
+  $('book').scrollIntoView();
 }
 
 async function admin(){
@@ -89,7 +105,8 @@ async function admin(){
   <h2>Add an event</h2><div class="panel"><form id="ef"><label>Event name<input id="en" required></label><label>Date<input id="ed" type="date" required></label><label>Time<input id="et" type="time" required></label><label>Venue<input id="ev" required></label><label>Seats<input id="es" type="number" min="1" value="30" required></label><div><button>Add event</button></div></form></div>
   <h2>Your events</h2><div class="panel scroll"><table><tr><th>Event</th><th>Date</th><th>Booked</th><th></th></tr>${events.map(e=>`<tr><td>${esc(e.name)}</td><td>${day(e.date)}</td><td>${e.booked} / ${e.seats}</td><td><button class="alt" data-del="${e.id}">Delete</button></td></tr>`).join('')}</table></div>
   <div class="row"><h2>Attendees</h2><button class="alt" id="copy">Copy list</button></div>
-  <div class="panel scroll"><table><tr><th>Ticket</th><th>Name</th><th>Phone</th><th>Event</th><th>Seats</th><th>Entry</th></tr>${bookings.map(b=>`<tr><td>${b.code}</td><td>${esc(b.name)}</td><td>${esc(b.phone)}</td><td>${esc(nameOf(b.event_id))}</td><td>${b.qty}</td><td><button class="alt" data-in="${b.id}">${b.checked_in?'Checked in':'Check in'}</button></td></tr>`).join('')}</table></div>`;
+  <p><label>Find a ticket<input id="find" placeholder="Ticket code, name or phone"></label></p>
+  <div class="panel scroll"><table id="people"><tr><th>Ticket</th><th>Name</th><th>Phone</th><th>Event</th><th>Seats</th><th>Entry</th></tr>${bookings.map(b=>`<tr><td>${b.code}</td><td>${esc(b.name)}</td><td>${esc(b.phone)}</td><td>${esc(nameOf(b.event_id))}</td><td>${b.qty}</td><td><button class="alt" data-in="${b.id}">${b.checked_in?'Checked in':'Check in'}</button></td></tr>`).join('')}</table></div>`;
 }
 
 async function render(){
@@ -119,12 +136,20 @@ document.addEventListener('click',async e=>{
   }
 });
 
+document.addEventListener('input',e=>{
+  if(e.target.id!='find')return;
+  const q=e.target.value.trim().toLowerCase();
+  [...$('people').rows].slice(1).forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(q));
+});
+
 document.addEventListener('submit',async e=>{
   e.preventDefault(); fail(null);
   const id=e.target.id, button=e.target.querySelector('button'); button.disabled=true;
   if(id=='bf'){
-    const {data,error}=await db.rpc('book_event',{p_event:+e.target.dataset.id,p_name:$('bn').value.trim(),p_phone:$('bp').value,p_email:$('bm').value,p_qty:+$('bq').value});
-    if(!fail(error)){ await visit(); $('book').innerHTML=`<div class="panel"><h3>Booking confirmed</h3><p>Your ticket code is <b>${data}</b>. Please take a screenshot.</p></div>`; $('book').scrollIntoView() }
+    if($('web').value)return; // hidden field: only bots fill it
+    const name=$('bn').value.trim(), ev=events.find(x=>x.id==e.target.dataset.id);
+    const {data,error}=await db.rpc('book_event',{p_event:+e.target.dataset.id,p_name:name,p_phone:$('bp').value,p_email:$('bm').value,p_qty:+$('bq').value});
+    if(!fail(error)){ await visit(); showTicket(data,name,ev) }
   }else if(id=='lf'){
     const {error}=await db.auth.signInWithPassword({email:$('le').value,password:$('lp').value});
     if(!fail(error))await render();

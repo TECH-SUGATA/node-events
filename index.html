@@ -48,6 +48,7 @@ header{padding:14px 18px;border:1px solid var(--line)}
 .panel h2{margin-top:0}button{min-height:40px}
 footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){.ticket{transition:none}}
+.ticket{overflow:hidden}.poster{display:block;background:#000}.poster img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain}
 </style>
 </head>
 <body>
@@ -86,7 +87,7 @@ async function visit(){
 function card(e){
   const left=e.seats-e.booked, d=new Date(e.date+'T00:00');
   const when=d.toLocaleDateString('en-IN',{month:'short',year:'numeric'}), week=d.toLocaleDateString('en-IN',{weekday:'long'});
-  return `<article class="ticket"><div class="date"><b>${d.getDate()}</b><span>${when}<br>${week}</span></div><div class="body"><h3>${esc(e.name)}</h3><span class="note">${e.time.slice(0,5)} at ${esc(e.venue)}</span><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.venue)}" target="_blank" rel="noopener">View on map</a><div class="bar"><i style="width:${Math.min(100,e.booked/e.seats*100)}%"></i></div><span>${left<1?'No seats left':left<=5?`Only ${left} seats left`:`${left} of ${e.seats} seats left`}</span><div class="row"><button data-book="${e.id}" ${left<1?'disabled':''}>${left<1?'Sold out':'Book seat'}</button><button class="alt" data-cal="${e.id}">Add to calendar</button></div></div></article>`;
+  return `<article class="ticket">${e.image_url?`<a class="poster" href="${esc(e.image_url)}" target="_blank" rel="noopener"><img src="${esc(e.image_url)}" alt="Poster for ${esc(e.name)}" loading="lazy"></a>`:''}<div class="date"><b>${d.getDate()}</b><span>${when}<br>${week}</span></div><div class="body"><h3>${esc(e.name)}</h3><span class="note">${e.time.slice(0,5)} at ${esc(e.venue)}</span><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.venue)}" target="_blank" rel="noopener">View on map</a><div class="bar"><i style="width:${Math.min(100,e.booked/e.seats*100)}%"></i></div><span>${left<1?'No seats left':left<=5?`Only ${left} seats left`:`${left} of ${e.seats} seats left`}</span><div class="row"><button data-book="${e.id}" ${left<1?'disabled':''}>${left<1?'Sold out':'Book seat'}</button><button class="alt" data-cal="${e.id}">Add to calendar</button></div></div></article>`;
 }
 
 function download(name,text,type){
@@ -121,6 +122,18 @@ function showTicket(code,name,ev){
   $('book').scrollIntoView();
 }
 
+async function uploadPoster(file){
+  const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
+  if(!ext||file.size>2*1024*1024){ fail({message:'Choose a JPG, PNG or WebP image under 2 MB.'}); return null }
+  const path=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+  const {error}=await db.storage.from('posters').upload(path,file);
+  if(fail(error))return null;
+  return db.storage.from('posters').getPublicUrl(path).data.publicUrl;
+}
+async function removePoster(url){
+  if(url)await db.storage.from('posters').remove([url.split('/').pop()]);
+}
+
 async function admin(){
   const {data:{session}}=await db.auth.getSession();
   if(!session){
@@ -136,8 +149,8 @@ async function admin(){
   const nameOf=id=>events.find(e=>e.id==id)?.name||'';
   $('main').innerHTML=`<div class="row"><h1>Organiser panel</h1><button class="alt" id="out">Log out</button></div>
   <div class="stats"><div><b>${events.filter(e=>!past(e)).length}</b>Upcoming events</div><div><b>${bookings.reduce((n,b)=>n+b.qty,0)}</b>Seats booked</div><div><b>${bookings.filter(b=>b.checked_in).reduce((n,b)=>n+b.qty,0)}</b>Checked in</div></div>
-  <h2>Add an event</h2><div class="panel"><form id="ef"><label>Event name<input id="en" required></label><label>Date<input id="ed" type="date" required></label><label>Time<input id="et" type="time" required></label><label>Venue<input id="ev" required></label><label>Seats<input id="es" type="number" min="1" value="30" required></label><div><button>Add event</button></div></form></div>
-  <h2>Your events</h2><div class="panel scroll"><table><tr><th>Event</th><th>Date</th><th>Booked</th><th></th></tr>${events.map(e=>`<tr><td>${esc(e.name)}</td><td>${day(e.date)}</td><td>${e.booked} / ${e.seats}</td><td><button class="alt" data-del="${e.id}">Delete</button></td></tr>`).join('')}</table></div>
+  <h2>Add an event</h2><div class="panel"><form id="ef"><label>Event name<input id="en" required></label><label>Date<input id="ed" type="date" required></label><label>Time<input id="et" type="time" required></label><label>Venue<input id="ev" required></label><label>Seats<input id="es" type="number" min="1" value="30" required></label><label>Poster (optional, max 2 MB)<input id="ei" type="file" accept="image/jpeg,image/png,image/webp"></label><div><button>Add event</button></div></form></div>
+  <h2>Your events</h2><input id="pick" type="file" accept="image/jpeg,image/png,image/webp" hidden><div class="panel scroll"><table><tr><th>Event</th><th>Date</th><th>Booked</th><th></th></tr>${events.map(e=>`<tr><td>${esc(e.name)}</td><td>${day(e.date)}</td><td>${e.booked} / ${e.seats}</td><td><button class="alt" data-poster="${e.id}">${e.image_url?'Change poster':'Add poster'}</button> <button class="alt" data-del="${e.id}">Delete</button></td></tr>`).join('')}</table></div>
   <div class="row"><h2>Attendees</h2><span class="row"><button class="alt" id="copy">Copy list</button><button class="alt" id="csv">Download CSV</button></span></div>
   <p><label>Find a ticket<input id="find" placeholder="Ticket code, name or phone"></label></p>
   <div class="panel scroll"><table id="people"><tr><th>Ticket</th><th>Name</th><th>Phone</th><th>Event</th><th>Seats</th><th>Entry</th></tr>${bookings.map(b=>`<tr><td>${b.code}</td><td>${esc(b.name)}</td><td>${esc(b.phone)}</td><td>${esc(nameOf(b.event_id))}</td><td>${b.qty}</td><td><button class="alt" data-in="${b.id}">${b.checked_in?'Checked in':'Check in'}</button> <button class="alt" data-cancel="${b.id}">Cancel</button></td></tr>`).join('')}</table></div>`;
@@ -158,12 +171,14 @@ document.addEventListener('click',async e=>{
   else if(d.book)bookForm(d.book);
   else if(d.del){
     if(!d.sure){d.sure=1;t.textContent='Delete event and its bookings?';return}
-    const {error}=await db.from('events').delete().eq('id',d.del); if(!fail(error))render();
+    const old=events.find(x=>x.id==d.del)?.image_url;
+    const {error}=await db.from('events').delete().eq('id',d.del); if(!fail(error)){ await removePoster(old); render() }
   }
   else if(d.in){
     const b=bookings.find(x=>x.id==d.in);
     const {error}=await db.from('bookings').update({checked_in:!b.checked_in}).eq('id',b.id); if(!fail(error))render();
   }
+  else if(d.poster){ const pick=$('pick'); pick.dataset.id=d.poster; pick.value=''; pick.click() }
   else if(d.cal)calendar(events.find(x=>x.id==d.cal));
   else if(d.cancel){
     if(!d.sure){d.sure=1;t.textContent='Cancel booking?';return}
@@ -178,6 +193,17 @@ document.addEventListener('click',async e=>{
     const rows=[['Ticket','Name','Phone','Email','Event','Seats','Checked in'],...bookings.map(b=>[b.code,b.name,b.phone,b.email,events.find(x=>x.id==b.event_id)?.name,b.qty,b.checked_in?'Yes':'No'])];
     navigator.clipboard.writeText(rows.map(r=>r.join('\t')).join('\n')).then(()=>t.textContent='Copied');
   }
+});
+
+document.addEventListener('change',async e=>{
+  if(e.target.id!='pick'||!e.target.files[0])return;
+  fail(null);
+  const id=e.target.dataset.id, old=events.find(x=>x.id==id)?.image_url;
+  const url=await uploadPoster(e.target.files[0]);
+  if(!url)return;
+  const {error}=await db.from('events').update({image_url:url}).eq('id',id);
+  if(fail(error)){ await removePoster(url); return }
+  await removePoster(old); render();
 });
 
 document.addEventListener('input',e=>{
@@ -198,8 +224,14 @@ document.addEventListener('submit',async e=>{
     const {error}=await db.auth.signInWithPassword({email:$('le').value,password:$('lp').value});
     if(!fail(error))await render();
   }else{
-    const {error}=await db.from('events').insert({name:$('en').value,date:$('ed').value,time:$('et').value,venue:$('ev').value,seats:+$('es').value});
-    if(!fail(error))await render();
+    const event={name:$('en').value,date:$('ed').value,time:$('et').value,venue:$('ev').value,seats:+$('es').value};
+    const file=$('ei').files[0];
+    if(file){
+      event.image_url=await uploadPoster(file);
+      if(!event.image_url){ button.disabled=false; return }
+    }
+    const {error}=await db.from('events').insert(event);
+    if(!fail(error))await render(); else await removePoster(event.image_url);
   }
   button.disabled=false;
 });

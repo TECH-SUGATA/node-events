@@ -72,6 +72,8 @@ header .opts button:hover{transform:none;box-shadow:none}
 .hero{padding-bottom:44px}.hero .tag{margin-top:22px;font-size:clamp(12px,2vw,17px)}.hero .sub{margin:10px 0 18px}.hero p{font-size:1rem;margin-bottom:22px}
 .hero button[data-scroll]{min-width:240px;min-height:50px;font-size:15px}
 @media (max-width:520px){.logo{width:96px}}
+.stage{display:grid;place-items:center;width:100%;max-width:680px;aspect-ratio:16/9;margin:auto}
+.hero .stage #after{width:min(100%,460px);animation:appear .8s ease}@keyframes appear{from{opacity:0;transform:scale(.96)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -108,8 +110,11 @@ let introShown=false;
 function banner(){
   if(introShown||matchMedia('(prefers-reduced-motion: reduce)').matches)return `<img src="${WORDMARK}" alt="NODE">`;
   introShown=true;
-  return `<video id="intro" src="node-intro.mp4" poster="node-intro.jpg" autoplay muted playsinline preload="auto" aria-label="NODE intro video"></video><button class="alt sound" data-sound>Play with sound</button>`;
+  return `<div class="stage"><video id="intro" src="node-intro.mp4" autoplay muted playsinline preload="auto" aria-label="NODE intro video"></video><img id="after" src="${WORDMARK}" alt="NODE" hidden></div><button class="alt sound" data-sound>Play with sound</button>`;
 }
+// the video fades to black at its end, so swap in the logo when it finishes or cannot play
+function showLogo(on){ $('intro').hidden=on; $('after').hidden=!on }
+for(const type of ['ended','error'])document.addEventListener(type,e=>{ if(e.target.id=='intro')showLogo(true) },true);
 
 async function visit(){
   await loadEvents();
@@ -212,7 +217,7 @@ document.addEventListener('click',async e=>{
     const {error}=await db.from('bookings').update({checked_in:!b.checked_in}).eq('id',b.id); if(!fail(error))render();
   }
   else if(d.poster){ const pick=$('pick'); pick.dataset.id=d.poster; pick.value=''; pick.click() }
-  else if('sound' in d){ const v=$('intro'); v.muted=false; v.currentTime=0; v.play() }
+  else if('sound' in d){ const v=$('intro'); showLogo(false); v.muted=false; v.currentTime=0; v.play() }
   else if('scroll' in d)$('list').scrollIntoView();
   else if(d.cal)calendar(events.find(x=>x.id==d.cal));
   else if(d.cancel){

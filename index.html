@@ -85,25 +85,6 @@ header .opts button:hover{transform:none;box-shadow:none}
 .hero .sound{min-height:32px;padding:4px 14px;font-size:12px}
 .hero button[data-scroll]{min-width:0;min-height:40px;padding:8px 22px;font-size:13px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-
-/* premium light body, black brand header and hero */
-:root{color-scheme:light;--bg:#f6f8fb;--card:#fff;--raise:#eef2f8;--ink:#10182b;--muted:#5b667a;--line:#e1e6ef;--bad:#b3261e;--blue:#2457e6;--shadow:0 1px 2px rgba(16,24,43,.06),0 8px 24px rgba(16,24,43,.05)}
-header,.hero{color-scheme:dark;--card:#0f0f10;--raise:#1b1b20;--ink:#f5f5f4;--muted:#a5a5ad;--line:#27272b;color:var(--ink)}
-body{background:var(--bg)}
-button{background:var(--blue);border-color:var(--blue);color:#fff;border-radius:10px}
-button.alt{background:transparent;color:var(--ink);border-color:var(--line)}
-button:hover:not(:disabled){box-shadow:0 6px 16px rgba(36,87,230,.22)}
-:focus-visible{outline-color:var(--blue)}
-.ticket:hover{border-color:var(--blue)}.bar i{background:var(--blue)}.body a{color:var(--blue)}
-.date b{color:var(--blue)}
-.chip{align-self:start;padding:2px 10px;border-radius:6px;background:var(--raise);font-size:12px;font-weight:600}
-.chip.open{background:#e3f6ea;color:#116632}
-.tools,.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
-.tools input,.tools select{flex:1;min-width:200px;width:auto;background:var(--card)}
-select{font:inherit;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
-.tabs button{background:transparent;color:var(--muted);border:0;border-bottom:3px solid transparent;border-radius:0}
-.tabs button[aria-pressed=true]{color:var(--blue);border-bottom-color:var(--blue)}
-.stats{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
 </style>
 </head>
 <body>
@@ -147,14 +128,14 @@ for(const type of ['ended','error'])document.addEventListener(type,e=>{ if(e.tar
 
 async function visit(){
   await loadEvents();
-  const list=events.filter(e=>showPast?past(e):!past(e));
-  $('main').innerHTML=`<section class="hero"><h1>${banner()}</h1><div class="tag"><span>Connect</span><span>Build</span><span>Launch</span></div><div class="sub">A multidisciplinary community</div><p>Meet people, make things and share what you build. Pick an event and book your seat.</p><button data-scroll>See upcoming events</button></section><div class="tools" style="scroll-margin-top:100px"><button data-when="" class="${showPast?'alt':''}">Upcoming</button><button data-when="1" class="${showPast?'':'alt'}">Past events</button><input id="q" type="search" placeholder="Search by event or venue" aria-label="Search events"></div><div class="grid" id="list">${list.map(card).join('')||(showPast?'<p>No past events yet.</p>':'<p>New events are coming soon. Please check back.</p>')}</div><div id="book"></div>`;
+  const list=events.filter(e=>!past(e));
+  $('main').innerHTML=`<section class="hero"><h1>${banner()}</h1><div class="tag"><span>Connect</span><span>Build</span><span>Launch</span></div><div class="sub">A multidisciplinary community</div><p>Meet people, make things and share what you build. Pick an event and book your seat.</p><button data-scroll>See upcoming events</button></section><div class="grid" id="list">${list.map(card).join('')||'<p>New events are coming soon. Please check back.</p>'}</div><div id="book"></div>`;
 }
 
 function card(e){
   const left=e.seats-e.booked, d=new Date(e.date+'T00:00');
   const when=d.toLocaleDateString('en-IN',{month:'short',year:'numeric'}), week=d.toLocaleDateString('en-IN',{weekday:'long'});
-  return `<article class="ticket">${e.image_url?`<a class="poster" href="${esc(e.image_url)}" target="_blank" rel="noopener"><img src="${esc(e.image_url)}" alt="Poster for ${esc(e.name)}" loading="lazy"></a>`:''}<div class="date"><b>${d.getDate()}</b><span>${when}<br>${week}</span></div><div class="body"><span class="chip ${!past(e)&&left>0?'open':''}">${past(e)?'Ended':left<1?'Full':'Registrations open'}</span><h3>${esc(e.name)}</h3><span class="note">${e.time.slice(0,5)} at ${esc(e.venue)}</span><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.venue)}" target="_blank" rel="noopener">View on map</a><div class="bar"><i style="width:${Math.min(100,e.booked/e.seats*100)}%"></i></div><span>${left<1?'No seats left':left<=5?`Only ${left} seats left`:`${left} of ${e.seats} seats left`}</span><div class="row"><button data-book="${e.id}" ${past(e)||left<1?'disabled':''}>${past(e)?'Closed':left<1?'Sold out':'Book seat'}</button><button class="alt" data-cal="${e.id}">Add to calendar</button></div></div></article>`;
+  return `<article class="ticket">${e.image_url?`<a class="poster" href="${esc(e.image_url)}" target="_blank" rel="noopener"><img src="${esc(e.image_url)}" alt="Poster for ${esc(e.name)}" loading="lazy"></a>`:''}<div class="date"><b>${d.getDate()}</b><span>${when}<br>${week}</span></div><div class="body"><h3>${esc(e.name)}</h3><span class="note">${e.time.slice(0,5)} at ${esc(e.venue)}</span><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.venue)}" target="_blank" rel="noopener">View on map</a><div class="bar"><i style="width:${Math.min(100,e.booked/e.seats*100)}%"></i></div><span>${left<1?'No seats left':left<=5?`Only ${left} seats left`:`${left} of ${e.seats} seats left`}</span><div class="row"><button data-book="${e.id}" ${left<1?'disabled':''}>${left<1?'Sold out':'Book seat'}</button><button class="alt" data-cal="${e.id}">Add to calendar</button></div></div></article>`;
 }
 
 function download(name,text,type){
@@ -217,56 +198,17 @@ async function admin(){
   $('main').innerHTML=`<div class="row"><h1>Organiser panel</h1><button class="alt" id="out">Log out</button></div>
   <div class="stats"><div><b>${events.filter(e=>!past(e)).length}</b>Upcoming events</div><div><b>${bookings.reduce((n,b)=>n+b.qty,0)}</b>Seats booked</div><div><b>${bookings.filter(b=>b.checked_in).reduce((n,b)=>n+b.qty,0)}</b>Checked in</div></div>
   <h2>Add an event</h2><div class="panel"><form id="ef"><label>Event name<input id="en" required></label><label>Date<input id="ed" type="date" required></label><label>Time<input id="et" type="time" required></label><label>Venue<input id="ev" required></label><label>Seats<input id="es" type="number" min="1" value="30" required></label><label>Poster (optional, max 2 MB)<input id="ei" type="file" accept="image/jpeg,image/png,image/webp"></label><div><button>Add event</button></div></form></div>
-  <h2>Your events</h2><input id="pick" type="file" accept="image/jpeg,image/png,image/webp" hidden><div class="panel scroll"><table><tr><th>Event</th><th>Date</th><th>Booked</th><th></th></tr>${events.map(e=>`<tr><td>${esc(e.name)}</td><td>${day(e.date)}</td><td>${e.booked} / ${e.seats}</td><td><button class="alt" data-edit="${e.id}">Edit</button> <button class="alt" data-poster="${e.id}">${e.image_url?'Change poster':'Add poster'}</button> <button class="alt" data-del="${e.id}">Delete</button></td></tr>`).join('')}</table></div>
+  <h2>Your events</h2><input id="pick" type="file" accept="image/jpeg,image/png,image/webp" hidden><div class="panel scroll"><table><tr><th>Event</th><th>Date</th><th>Booked</th><th></th></tr>${events.map(e=>`<tr><td>${esc(e.name)}</td><td>${day(e.date)}</td><td>${e.booked} / ${e.seats}</td><td><button class="alt" data-poster="${e.id}">${e.image_url?'Change poster':'Add poster'}</button> <button class="alt" data-del="${e.id}">Delete</button></td></tr>`).join('')}</table></div>
   <div class="row"><h2>Attendees</h2><span class="row"><button class="alt" id="copy">Copy list</button><button class="alt" id="csv">Download CSV</button></span></div>
   <p><label>Find a ticket<input id="find" placeholder="Ticket code, name or phone"></label></p>
   <div class="panel scroll"><table id="people"><tr><th>Ticket</th><th>Name</th><th>Phone</th><th>Event</th><th>Seats</th><th>Entry</th></tr>${bookings.map(b=>`<tr><td>${b.code}</td><td>${esc(b.name)}</td><td>${esc(b.phone)}</td><td>${esc(nameOf(b.event_id))}</td><td>${b.qty}</td><td><button class="alt" data-in="${b.id}">${b.checked_in?'Checked in':'Check in'}</button> <button class="alt" data-cancel="${b.id}">Cancel</button></td></tr>`).join('')}</table></div>`;
-}
-
-// organiser panel: three tabs, event editing and attendee filters
-let showPast=false,tab='over',only='',find='';
-async function organiser(){
-  await admin();
-  if(!$('ef'))return;
-  const main=$('main'), stats=main.querySelector('.stats');
-  const nodes=[...main.children].slice(2);
-  let part='over';
-  for(const n of nodes){
-    if(n.matches('h2')&&n.textContent=='Add an event')part='events';
-    if(n.querySelector('#copy'))part='people';
-    n.dataset.part=part;
-  }
-  stats.insertAdjacentHTML('beforebegin',`<div class="tabs">${[['over','Overview'],['events','Events'],['people','Attendees']].map(([k,v])=>`<button data-tab="${k}">${v}</button>`).join('')}</div>`);
-  stats.insertAdjacentHTML('afterend',`<div class="panel" data-part="over"><h2>Seats filled</h2>${events.filter(x=>!past(x)).map(x=>`<p>${esc(x.name)}, ${x.booked} of ${x.seats}</p><div class="bar"><i style="width:${Math.min(100,x.booked/x.seats*100)}%"></i></div>`).join('')||'<p>No upcoming events. Add one in the Events tab.</p>'}</div>`);
-  $('find').closest('p').className='tools';
-  $('find').closest('p').innerHTML=`<input id="find" placeholder="Ticket code, name or phone" aria-label="Find a ticket"><select id="only" aria-label="Filter by event"><option value="">All events</option>${events.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>`;
-  main.querySelector('.tools').dataset.part='people';
-  $('find').value=find; $('only').value=only;
-  filterPeople(); showTab();
-}
-function showTab(){
-  document.querySelectorAll('[data-part]').forEach(n=>n.hidden=n.dataset.part!=tab);
-  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab==tab));
-}
-function filterPeople(){
-  find=$('find').value; only=$('only').value;
-  const q=find.trim().toLowerCase();
-  [...$('people').rows].slice(1).forEach((row,i)=>row.hidden=!row.textContent.toLowerCase().includes(q)||(only&&bookings[i].event_id!=only));
-}
-function editEvent(id){
-  const x=events.find(v=>v.id==id), f=$('ef');
-  f.dataset.edit=id;
-  for(const [k,v] of [['en',x.name],['ed',x.date],['et',x.time.slice(0,5)],['ev',x.venue],['es',x.seats]])$(k).value=v;
-  f.querySelector('button').textContent='Save changes';
-  f.parentElement.previousElementSibling.textContent='Edit event';
-  f.scrollIntoView();
 }
 
 async function render(){
   fail(null);
   $('vBtn').className=view=='visit'?'':'alt';
   $('aBtn').className=view=='admin'?'':'alt';
-  await (view=='visit'?visit():organiser());
+  await (view=='visit'?visit():admin());
 }
 
 document.addEventListener('click',async e=>{
@@ -275,9 +217,6 @@ document.addEventListener('click',async e=>{
   else if(t.id=='aBtn'){view='admin';await render();scrollTo(0,0)}
   else if(t.id=='out'){await db.auth.signOut();render()}
   else if(d.book)bookForm(d.book);
-  else if('when' in d){showPast=!!d.when;await visit();$('list').previousElementSibling.scrollIntoView()}
-  else if(d.tab){tab=d.tab;showTab()}
-  else if(d.edit)editEvent(d.edit);
   else if(d.del){
     if(!d.sure){d.sure=1;t.textContent='Delete event and its bookings?';return}
     const old=events.find(x=>x.id==d.del)?.image_url;
@@ -318,11 +257,9 @@ document.addEventListener('change',async e=>{
 });
 
 document.addEventListener('input',e=>{
-  if(e.target.id=='find'||e.target.id=='only'){filterPeople()}
-  if(e.target.id=='q'){
-    const q=e.target.value.trim().toLowerCase();
-    document.querySelectorAll('#list .ticket').forEach(c=>c.hidden=!c.textContent.toLowerCase().includes(q));
-  }
+  if(e.target.id!='find')return;
+  const q=e.target.value.trim().toLowerCase();
+  [...$('people').rows].slice(1).forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(q));
 });
 
 // close the menu after a choice, an outside click or Escape
@@ -347,11 +284,8 @@ document.addEventListener('submit',async e=>{
       event.image_url=await uploadPoster(file);
       if(!event.image_url){ button.disabled=false; return }
     }
-    const editId=e.target.dataset.edit, old=events.find(x=>x.id==editId);
-    if(old&&event.seats<old.booked){ fail({message:`Seats cannot be fewer than the ${old.booked} already booked.`}); await removePoster(event.image_url); button.disabled=false; return }
-    const {error}=editId?await db.from('events').update(event).eq('id',editId):await db.from('events').insert(event);
-    if(fail(error))await removePoster(event.image_url);
-    else{ if(old&&event.image_url)await removePoster(old.image_url); await render() }
+    const {error}=await db.from('events').insert(event);
+    if(!fail(error))await render(); else await removePoster(event.image_url);
   }
   button.disabled=false;
 });

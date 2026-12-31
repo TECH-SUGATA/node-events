@@ -318,8 +318,15 @@ function teamPanel(){
 async function teamAction(action,member){
   const value=action=='create'?$('tn').value:action=='join'?$('tj').value:action=='remove'?member:null;
   fail(null);
+  if(action=='join'&&/^\s*ND-/i.test(value)){
+    $('terr')?.remove();
+    $('tr').insertAdjacentHTML('afterbegin','<p id="terr" class="err" role="alert">That is a ticket code. Ask your leader for the team code, which does not start with ND-.</p>');
+    return;
+  }
   const {data,error}=await db.rpc('team_action',{p_ticket:$('tc').value,p_email:$('te').value,p_action:action,p_value:value});
-  if(error){$('tr').innerHTML=`<p class="err">${esc(error.message)}</p>`;return}
+  $('terr')?.remove();
+  const warn=text=>$('tr').insertAdjacentHTML('afterbegin',`<p id="terr" class="err" role="alert">${esc(text)}</p>`);
+  if(error){warn(error.message);return}
   const rules=data.rules?`<p class="pre">${esc(data.rules)}</p>`:'';
   $('tr').innerHTML=`<h3>${esc(data.event)}</h3><p>Teams of up to ${data.size}.</p>${rules}`+(data.team
     ?`<p><b>${esc(data.team)}</b>. Share code <b>${esc(data.code)}</b> with teammates.</p><ul>${data.members.map(m=>`<li>${esc(m.name)}${m.leader?' <b>(Leader)</b>':''}${data.is_leader&&!m.leader?` <button class="alt" data-team="remove" data-member="${m.id}">Remove</button>`:''}</li>`).join('')}</ul><button class="alt" data-team="leave">Leave team</button>`

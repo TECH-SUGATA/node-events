@@ -280,7 +280,7 @@ async function organiser(){
   main.querySelector('.tools').dataset.part='people';
   $('find').value=find; $('only').value=only;
   const t=await db.from('teams').select('*'); if(!fail(t.error))teams=t.data;
-  [...$('people').rows].forEach((row,i)=>{const c=row.insertCell(4);c.textContent=i?teamName(bookings[i-1].team_id):'Team'});
+  [...$('people').rows].forEach((row,i)=>{const c=row.insertCell(4);c.textContent=i?teamLabel(bookings[i-1]):'Team'; if(!i){const h=document.createElement('th');h.textContent='Team';c.replaceWith(h)}});
   filterPeople(); showTab();
 }
 function showTab(){
@@ -305,24 +305,33 @@ function editEvent(id){
 // team formation: a participant proves who they are with ticket code and email
 let teams=[];
 const teamName=id=>teams.find(t=>t.id==id)?.name||'';
+// the leader is the creator; if they leave or are cancelled, the earliest member takes over
+const teamLabel=b=>{
+  if(!b.team_id)return '';
+  const lead=teams.find(t=>t.id==b.team_id)?.leader_id||Math.min(...bookings.filter(x=>x.team_id==b.team_id).map(x=>x.id));
+  return teamName(b.team_id)+(b.id==lead?' (Leader)':'');
+};
 function teamPanel(){
   $('book').innerHTML=`<div class="panel" id="team"><h2>My team</h2><div class="teamform"><label>Ticket code<input id="tc" placeholder="ND-XXXXXXXX"></label><label>Email used to book<input id="te" type="email"></label><button data-team="view">Show my team</button></div><div id="tr" aria-live="polite"></div></div>`;
   $('team').scrollIntoView();
 }
-async function teamAction(action){
-  const value=action=='create'?$('tn').value:action=='join'?$('tj').value:null;
+async function teamAction(action,member){
+  const value=action=='create'?$('tn').value:action=='join'?$('tj').value:action=='remove'?member:null;
   fail(null);
   const {data,error}=await db.rpc('team_action',{p_ticket:$('tc').value,p_email:$('te').value,p_action:action,p_value:value});
   if(error){$('tr').innerHTML=`<p class="err">${esc(error.message)}</p>`;return}
   const rules=data.rules?`<p class="pre">${esc(data.rules)}</p>`:'';
   $('tr').innerHTML=`<h3>${esc(data.event)}</h3><p>Teams of up to ${data.size}.</p>${rules}`+(data.team
-    ?`<p><b>${esc(data.team)}</b>. Share code <b>${esc(data.code)}</b> with teammates.</p><ul>${data.members.map(n=>`<li>${esc(n)}</li>`).join('')}</ul><button class="alt" data-team="leave">Leave team</button>`
+    ?`<p><b>${esc(data.team)}</b>. Share code <b>${esc(data.code)}</b> with teammates.</p><ul>${data.members.map(m=>`<li>${esc(m.name)}${m.leader?' <b>(Leader)</b>':''}${data.is_leader&&!m.leader?` <button class="alt" data-team="remove" data-member="${m.id}">Remove</button>`:''}</li>`).join('')}</ul><button class="alt" data-team="leave">Leave team</button>`
     :`<div class="teamform"><label>New team name<input id="tn" maxlength="40"></label><button data-team="create">Create team</button></div><div class="teamform"><label>Team code from a friend<input id="tj"></label><button data-team="join">Join team</button></div>`);
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button'); if(!b||!db)return;
   if(b.id=='tBtn'){ if(view!='visit'){view='visit';await render()} teamPanel() }
-  else if(b.dataset.team){ b.disabled=true; await teamAction(b.dataset.team); b.disabled=false }
+  else if(b.dataset.team){
+    if(b.dataset.team=='remove'&&!b.dataset.sure){ b.dataset.sure=1; b.textContent='Remove this member?'; return }
+    b.disabled=true; await teamAction(b.dataset.team,b.dataset.member); b.disabled=false
+  }
 });
 
 async function render(){
@@ -360,11 +369,11 @@ document.addEventListener('click',async e=>{
   }
   else if(t.id=='csv'){
     const cell=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-    const rows=[['Ticket','Name','Phone','Email','Event','Seats','Checked in','Team'],...bookings.map(b=>[b.code,b.name,b.phone,b.email,events.find(x=>x.id==b.event_id)?.name,b.qty,b.checked_in?'Yes':'No',teamName(b.team_id)])];
+    const rows=[['Ticket','Name','Phone','Email','Event','Seats','Checked in','Team'],...bookings.map(b=>[b.code,b.name,b.phone,b.email,events.find(x=>x.id==b.event_id)?.name,b.qty,b.checked_in?'Yes':'No',teamLabel(b)])];
     download('node-attendees.csv','\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv');
   }
   else if(t.id=='copy'){
-    const rows=[['Ticket','Name','Phone','Email','Event','Seats','Checked in','Team'],...bookings.map(b=>[b.code,b.name,b.phone,b.email,events.find(x=>x.id==b.event_id)?.name,b.qty,b.checked_in?'Yes':'No',teamName(b.team_id)])];
+    const rows=[['Ticket','Name','Phone','Email','Event','Seats','Checked in','Team'],...bookings.map(b=>[b.code,b.name,b.phone,b.email,events.find(x=>x.id==b.event_id)?.name,b.qty,b.checked_in?'Yes':'No',teamLabel(b)])];
     navigator.clipboard.writeText(rows.map(r=>r.join('\t')).join('\n')).then(()=>t.textContent='Copied');
   }
 });

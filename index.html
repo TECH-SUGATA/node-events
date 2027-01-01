@@ -212,7 +212,7 @@ function bookForm(id){
 }
 
 function showTicket(code,name,ev){
-  $('book').innerHTML=`<div class="panel"><h3>Booking confirmed</h3><p>${esc(name)}, your ticket for ${esc(ev.name)} on ${day(ev.date)}.</p><p>For team events, open Menu, then My team, and enter this ticket code and your email.</p><div id="qr"></div>${extras(ev)}<p>Ticket code: <b>${esc(code)}</b></p><button id="save">Download ticket</button> <p class="note">Show this at the entrance.</p></div>`;
+  $('book').innerHTML=`<div class="panel"><h3>Booking confirmed</h3><p>${esc(name)}, your ticket for ${esc(ev.name)} on ${day(ev.date)}.</p>${ev.team_size>1?'<p><button data-setup="1">Set up your team</button></p>':''}<div id="qr"></div>${extras(ev)}<p>Ticket code: <b>${esc(code)}</b></p><button id="save">Download ticket</button> <p class="note">Show this at the entrance.</p></div>`;
   if(window.QRCode)new QRCode($('qr'),{text:code,width:180,height:180}); else $('qr').hidden=true;
   $('save').onclick=()=>{
     const c=document.createElement('canvas'), g=c.getContext('2d'), q=$('qr').querySelector('canvas');
@@ -298,6 +298,7 @@ function editEvent(id){
   for(const [k,v] of [['en',x.name],['ed',x.date],['xm',x.mode||'In person'],['xs',x.team_size||1],['xr',x.team_rules||''],['xl',x.link||''],['xn',x.link_label||''],['xa',x.about||''],['xp',x.prizes||''],['xi',x.instructions||''],['ev',x.venue],['es',x.seats]])$(k).value=v;
   setTime('s',x.time); setTime('n',x.end_time);
   f.querySelector('button').textContent='Save changes';
+  if(!$('stop'))f.querySelector('button').insertAdjacentHTML('afterend','<button type="button" class="alt" id="stop">Cancel</button>');
   f.parentElement.previousElementSibling.textContent='Edit event';
   f.scrollIntoView();
 }
@@ -311,32 +312,52 @@ const teamLabel=b=>{
   const lead=teams.find(t=>t.id==b.team_id)?.leader_id||Math.min(...bookings.filter(x=>x.team_id==b.team_id).map(x=>x.id));
   return teamName(b.team_id)+(b.id==lead?' (Leader)':'');
 };
+// the ticket details stay in this tab only, so the form is filled in next time
+let me={code:'',email:''}, invite=(location.hash.match(/^#team-([A-Z0-9]{8})$/i)||[])[1]||'';
+try{me=JSON.parse(sessionStorage.getItem('node-ticket'))||me}catch{}
+function remember(code,email){ me={code,email}; try{sessionStorage.setItem('node-ticket',JSON.stringify(me))}catch{} }
+
 function teamPanel(){
-  $('book').innerHTML=`<div class="panel" id="team"><h2>My team</h2><div class="teamform"><label>Ticket code<input id="tc" placeholder="ND-XXXXXXXX"></label><label>Email used to book<input id="te" type="email"></label><button data-team="view">Show my team</button></div><div id="tr" aria-live="polite"></div></div>`;
+  $('book').innerHTML=`<div class="panel team" id="team"><h2>My team</h2><p class="note">${invite?'You have been invited to a team. Enter your own ticket details to join. No ticket yet? Book a seat first.':'Book a seat first, then create a team or join your friends.'}</p><form id="tf" class="teamform"><label>Your ticket code<input id="tc" required placeholder="ND-XXXXXXXX" autocapitalize="characters" value="${esc(me.code)}"></label><label>Email used to book<input id="te" type="email" required value="${esc(me.email)}"></label><button>Continue</button></form><div id="tr" aria-live="polite"></div></div>`;
   $('team').scrollIntoView();
+  if(me.code&&me.email)teamAction('view');
 }
-async function teamAction(action,member){
-  const value=action=='create'?$('tn').value:action=='join'?$('tj').value:action=='remove'?member:null;
-  fail(null);
-  if(action=='join'&&/^\s*ND-/i.test(value)){
-    $('terr')?.remove();
-    $('tr').insertAdjacentHTML('afterbegin','<p id="terr" class="err" role="alert">That is a ticket code. Ask your leader for the team code, which does not start with ND-.</p>');
+const inviteLink=code=>location.origin+location.pathname+'#team-'+code;
+function showTeam(data){
+  const rules=data.rules?`<div class="rules"><b>Team rules</b><p class="pre">${esc(data.rules)}</p></div>`:'';
+  const head=`<div class="thead"><h3>${data.team?esc(data.team):esc(data.event)}</h3><span class="note">${data.team?esc(data.event)+' · '+data.members.length+' of '+data.size+' members':'Teams of up to '+data.size}</span></div>`;
+  if(!data.team){
+    $('tr').innerHTML=head+rules+`<div class="choices"><form id="tcreate"><h4>Start a new team</h4><p class="note">You become the leader.</p><label>Team name<input id="tn" required minlength="2" maxlength="40"></label><button>Create team</button></form><form id="tjoin"><h4>Join a team</h4><p class="note">Ask the leader for the team code.</p><label>Team code<input id="tj" required autocapitalize="characters" value="${esc(invite)}"></label><button>Join team</button></form></div>`;
     return;
   }
-  const {data,error}=await db.rpc('team_action',{p_ticket:$('tc').value,p_email:$('te').value,p_action:action,p_value:value});
-  $('terr')?.remove();
-  const warn=text=>$('tr').insertAdjacentHTML('afterbegin',`<p id="terr" class="err" role="alert">${esc(text)}</p>`);
-  if(error){warn(error.message);return}
-  const rules=data.rules?`<p class="pre">${esc(data.rules)}</p>`:'';
-  $('tr').innerHTML=`<h3>${esc(data.event)}</h3><p>Teams of up to ${data.size}.</p>${rules}`+(data.team
-    ?`<p><b>${esc(data.team)}</b>. Share code <b>${esc(data.code)}</b> with teammates.</p><ul>${data.members.map(m=>`<li>${esc(m.name)}${m.leader?' <b>(Leader)</b>':''}${data.is_leader&&!m.leader?` <button class="alt" data-team="remove" data-member="${m.id}">Remove</button>`:''}</li>`).join('')}</ul><button class="alt" data-team="leave">Leave team</button>`
-    :`<div class="teamform"><label>New team name<input id="tn" maxlength="40"></label><button data-team="create">Create team</button></div><div class="teamform"><label>Team code from a friend<input id="tj"></label><button data-team="join">Join team</button></div>`);
+  const empty=Math.max(0,data.size-data.members.length);
+  const slots=data.members.map(m=>`<li><span class="avatar">${esc([...m.name.trim()][0]||'?').toUpperCase()}</span><span class="who">${esc(m.name)}${m.leader?'<small>Leader</small>':''}</span>${data.is_leader&&!m.leader?`<button class="alt" data-team="remove" data-member="${m.id}">Remove</button>`:''}</li>`).join('')+'<li class="open"><span class="avatar">+</span><span class="who">Open spot</span></li>'.repeat(empty);
+  const text=`Join my team "${data.team}" for ${data.event}. Book your seat, then open this link: ${inviteLink(data.code)}`;
+  const share=empty?`<div class="invite"><span class="note">Team code</span><b>${esc(data.code)}</b><div class="actions"><button data-copy="${esc(data.code)}">Copy code</button><button class="alt" data-copy="${esc(inviteLink(data.code))}">Copy invite link</button><a class="wa" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Share on WhatsApp</a></div></div>`:'<p><b>Your team is complete.</b></p>';
+  $('tr').innerHTML=head+`<ul class="members">${slots}</ul>`+share+rules+'<button class="alt" data-team="leave">Leave team</button>';
+}
+async function teamAction(action,member){
+  const value=action=='create'?$('tn').value:action=='join'?$('tj').value.trim():action=='remove'?member:null;
+  const ticket=$('tc').value.trim().toUpperCase(), email=$('te').value.trim();
+  const warn=text=>{ $('terr')?.remove(); $('tr').insertAdjacentHTML('afterbegin',`<p id="terr" class="err" role="alert">${esc(text)}</p>`) };
+  fail(null);
+  if(action=='join'&&/^ND-/i.test(value)){ warn('That is a ticket code. Ask your leader for the team code, which does not start with ND-.'); return }
+  const {data,error}=await db.rpc('team_action',{p_ticket:ticket,p_email:email,p_action:action,p_value:value});
+  if(error){ warn(error.message); return }
+  remember(ticket,email);
+  if(action=='join')invite='';
+  showTeam(data);
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button'); if(!b||!db)return;
   if(b.id=='tBtn'){ if(view!='visit'){view='visit';await render()} teamPanel() }
+  else if(b.dataset.copy){
+    const text=b.dataset.copy;
+    try{ await navigator.clipboard.writeText(text); b.textContent='Copied' }catch{ b.insertAdjacentHTML('afterend',`<input readonly value="${esc(text)}" aria-label="Copy this">`); b.nextElementSibling.select() }
+  }
+  else if(b.dataset.setup){ if(view!='visit'){view='visit';await render()} teamPanel() }
   else if(b.dataset.team){
-    if(b.dataset.team=='remove'&&!b.dataset.sure){ b.dataset.sure=1; b.textContent='Remove this member?'; return }
+    if(!b.dataset.sure){ b.dataset.sure=1; b.textContent=b.dataset.team=='remove'?'Confirm remove':'Confirm leave team'; return }
     b.disabled=true; await teamAction(b.dataset.team,b.dataset.member); b.disabled=false
   }
 });
@@ -357,6 +378,7 @@ document.addEventListener('click',async e=>{
   else if('when' in d){showPast=!!d.when;await visit();$('list').previousElementSibling.scrollIntoView()}
   else if(d.tab){tab=d.tab;showTab()}
   else if(d.edit)editEvent(d.edit);
+  else if(t.id=='stop')render();
   else if(d.del){
     if(!d.sure){d.sure=1;t.textContent='Delete event and its bookings?';return}
     const old=events.find(x=>x.id==d.del)?.image_url;
@@ -410,12 +432,14 @@ document.addEventListener('keydown',e=>{ if(e.key=='Escape')$('menu').open=false
 
 document.addEventListener('submit',async e=>{
   e.preventDefault(); fail(null);
+  const action={tf:'view',tcreate:'create',tjoin:'join'}[e.target.id];
+  if(action){ const btn=e.target.querySelector('button'); btn.disabled=true; await teamAction(action); btn.disabled=false; return }
   const id=e.target.id, button=e.target.querySelector('button'); button.disabled=true;
   if(id=='bf'){
     if($('web').value)return; // hidden field: only bots fill it
-    const name=$('bn').value.trim(), ev=events.find(x=>x.id==e.target.dataset.id);
+    const name=$('bn').value.trim(), $email=$('bm').value.trim(), ev=events.find(x=>x.id==e.target.dataset.id);
     const {data,error}=await db.rpc('book_event',{p_event:+e.target.dataset.id,p_name:name,p_phone:$('bp').value,p_email:$('bm').value,p_qty:+$('bq').value});
-    if(!fail(error)){ await visit(); showTicket(data,name,ev) }
+    if(!fail(error)){ await visit(); if(ev.team_size>1)remember(data,$email); showTicket(data,name,ev) }
   }else if(id=='lf'){
     const {error}=await db.auth.signInWithPassword({email:$('le').value,password:$('lp').value});
     if(!fail(error))await render();
@@ -437,7 +461,8 @@ document.addEventListener('submit',async e=>{
 });
 
 if(SUPABASE_URL.startsWith('PASTE'))$('msg').textContent='Setup needed: paste your Supabase URL and key in index.html.';
-else{ db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY); render() }
+else{ db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY); render().then(()=>{ if(invite)teamPanel() }) }
+addEventListener('hashchange',()=>{ const m=location.hash.match(/^#team-([A-Z0-9]{8})$/i); if(m){ invite=m[1]; view='visit'; render().then(teamPanel) } });
 </script>
 <script>
 // theme switch: remembers the visitor's choice
@@ -473,6 +498,22 @@ textarea{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:1px
 .time{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}.time>span:last-child{display:flex;gap:6px}.time select{flex:1;min-width:0;padding:0 6px;background:var(--card)}
 .more summary{cursor:pointer;font-weight:600;min-height:32px}.more h4{margin:12px 0 2px}.more p{margin:0;font-size:14px}.pre{white-space:pre-line}.more a{color:var(--blue)}
 </style>
-<style>.teamform{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:14px}.teamform label{flex:1;min-width:220px}</style>
+<style>
+.panel.team{max-width:720px;margin-inline:auto}
+.teamform{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:14px}.teamform label{flex:1;min-width:min(100%,220px)}
+.thead{margin:26px 0 12px}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:16px}
+.choices form{display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid var(--line);border-radius:14px}.choices h4,.choices p{margin:0}.choices button{margin-top:auto}
+.members{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:8px}
+.members li{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px}.members .open{border-style:dashed;color:var(--muted)}
+.avatar{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--raise);font-weight:600}
+.who{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}.who small{display:block;font-weight:400;color:var(--muted)}
+.invite{text-align:center;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--raise);margin-bottom:18px}.invite b{display:block;font:700 1.8rem ui-monospace,monospace;letter-spacing:.14em;margin:2px 0 14px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.actions input{flex-basis:100%}
+.wa{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:10px;background:#0f6b4f;color:#fff;font-weight:600;text-decoration:none}
+.rules{margin:14px 0;font-size:14px}.rules p{margin:4px 0 0}
+header #theme{white-space:nowrap}
+@media (max-width:420px){header .logo{width:84px}header #theme{padding:6px 10px;font-size:12px}}
+</style>
 </body>
 </html>

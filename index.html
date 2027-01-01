@@ -255,9 +255,44 @@ function resumeBooking(){
   const e=events.find(x=>x.id==id); if(e&&!past(e)&&e.seats>e.booked) book(id);
 }
 
+// registration questions; shown once register.sql has been run in Supabase, so answers are never thrown away
+const QUESTIONS=[
+  ['About you'],
+  ['gender','Gender',['Woman','Man','Non-binary','Prefer not to say']],
+  ['city','City','text',1,'e.g. Kolkata'],
+  ['Study or work'],
+  ['role','I am a',['College student','School student','Working professional','Other'],1],
+  ['college','College or organisation','text',1,'Where you study or work'],
+  ['course','Course or job role','text',0,'e.g. B.Tech CSE'],
+  ['year','Graduation year',['2026','2027','2028','2029','2030','2031','Already graduated','Not applicable']],
+  ['Profile'],
+  ['linkedin','LinkedIn','url',0,'https://linkedin.com/in/you'],
+  ['portfolio','GitHub or portfolio','url',0,'https://github.com/you'],
+  ['skills','Skills and interests','text',0,'e.g. design, web, marketing'],
+  ['source','How did you hear about us?',['Friend','College','Instagram','LinkedIn','WhatsApp','Other']]
+];
+const question=([key,label,type,required,hint])=>{
+  if(!label) return `<h3 class="wide">${key}</h3>`;
+  const need=required?'required':'', name=`<span>${label}${required?'':' <i>optional</i>'}</span>`;
+  return `<label>${name}${Array.isArray(type)?`<select data-q="${key}" ${need}><option value="">Choose</option>${type.map(o=>`<option>${o}</option>`).join('')}</select>`:`<input data-q="${key}" type="${type}" maxlength="200" placeholder="${hint}" ${need}>`}</label>`;
+};
+let readyCheck;
+const detailsReady=()=>readyCheck??=Promise.resolve(db.rpc('registration_ready')).then(x=>x.data===true,()=>false);
+async function addQuestions(){
+  if(!await detailsReady())return;
+  const form=$('bf'); if(!form||form.querySelector('[data-q]'))return;
+  $('bq').insertAdjacentHTML('beforebegin',QUESTIONS.map(question).join('')+'<label class="agree wide"><input type="checkbox" required> I agree that NODE organisers can use these details to manage this event.</label>');
+}
+const exportRows=()=>{
+  const asked=QUESTIONS.filter(q=>q[1]);
+  return [['Ticket','Name','Phone','Email','Event','Seats','Checked in','Team',...asked.map(q=>q[1])],...bookings.map(b=>[b.code,b.name,b.phone,b.email,events.find(x=>x.id==b.event_id)?.name,b.qty,b.checked_in?'Yes':'No',teamLabel(b),...asked.map(q=>b.details?.[q[0]]||'')])];
+};
+const detailLines=b=>QUESTIONS.filter(q=>q[1]&&b.details?.[q[0]]).map(q=>[q[1],b.details[q[0]]]);
+
 function bookForm(id){
   const e=events.find(x=>x.id==id);
   $('book').innerHTML=`<div class="panel seat"><div class="seat-head"><div><span class="seat-tag">Reserve your seat</span><h2>${esc(e.name)}</h2><p>${day(e.date)}, ${when12(e)} · ${esc(e.venue)}</p></div><span class="one"><b>1</b>seat per person</span></div><form id="bf" data-id="${e.id}"><label>Full name<input id="bn" required maxlength="100" autocomplete="name" placeholder="Your name"></label><label>Phone<input id="bp" type="tel" required pattern="[0-9+ ]{10,15}" autocomplete="tel" placeholder="10-digit mobile number"></label><label class="wide">Email<input id="bm" type="email" required autocomplete="email" placeholder="you@example.com"></label><input id="bq" type="hidden" value="1"><input id="web" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="wide"><button>Confirm my seat</button><small>Your QR ticket appears right after you confirm.</small></div></form></div>`;
+  addQuestions();
   $('book').scrollIntoView({behavior:'smooth'});
 }
 
@@ -307,7 +342,7 @@ async function admin(){
   <h2>Your events</h2><input id="pick" type="file" accept="image/jpeg,image/png,image/webp" hidden><div class="panel scroll"><table><tr><th>Event</th><th>Date</th><th>Booked</th><th></th></tr>${events.map(e=>`<tr><td>${esc(e.name)}</td><td>${day(e.date)}</td><td>${e.booked} / ${e.seats}</td><td><button class="alt" data-edit="${e.id}">Edit</button> <button class="alt" data-poster="${e.id}">${e.image_url?'Change poster':'Add poster'}</button> <button class="alt" data-del="${e.id}">Delete</button></td></tr>`).join('')}</table></div>
   <div class="row"><h2>Attendees</h2><span class="row"><button class="alt" id="copy">Copy list</button><button class="alt" id="csv">Download CSV</button></span></div>
   <p><label>Find a ticket<input id="find" placeholder="Ticket code, name or phone"></label></p>
-  <div class="panel scroll"><table id="people"><tr><th>Ticket</th><th>Name</th><th>Phone</th><th>Event</th><th>Seats</th><th>Entry</th></tr>${bookings.map(b=>`<tr><td>${b.code}</td><td>${esc(b.name)}</td><td>${esc(b.phone)}</td><td>${esc(nameOf(b.event_id))}</td><td>${b.qty}</td><td><button class="alt" data-in="${b.id}">${b.checked_in?'Checked in':'Check in'}</button> <button class="alt" data-cancel="${b.id}">Cancel</button></td></tr>`).join('')}</table></div>`;
+  <div class="panel scroll"><table id="people"><tr><th>Ticket</th><th>Name</th><th>Phone</th><th>Event</th><th>Seats</th><th>Entry</th></tr>${bookings.map(b=>`<tr><td>${b.code}</td><td>${esc(b.name)}${detailLines(b).length?`<details class="who-more"><summary>Details</summary>${detailLines(b).map(([k,v])=>`<div><b>${k}:</b> ${esc(v)}</div>`).join('')}</details>`:''}</td><td>${esc(b.phone)}</td><td>${esc(nameOf(b.event_id))}</td><td>${b.qty}</td><td><button class="alt" data-in="${b.id}">${b.checked_in?'Checked in':'Check in'}</button> <button class="alt" data-cancel="${b.id}">Cancel</button></td></tr>`).join('')}</table></div>`;
 }
 
 // organiser panel: three tabs, event editing and attendee filters
@@ -448,12 +483,12 @@ document.addEventListener('click',async e=>{
   }
   else if(t.id=='csv'){
     const cell=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-    const rows=[['Ticket','Name','Phone','Email','Event','Seats','Checked in','Team'],...bookings.map(b=>[b.code,b.name,b.phone,b.email,events.find(x=>x.id==b.event_id)?.name,b.qty,b.checked_in?'Yes':'No',teamLabel(b)])];
+    const rows=exportRows();
     download('node-attendees.csv','\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv');
   }
   else if(t.id=='copy'){
-    const rows=[['Ticket','Name','Phone','Email','Event','Seats','Checked in','Team'],...bookings.map(b=>[b.code,b.name,b.phone,b.email,events.find(x=>x.id==b.event_id)?.name,b.qty,b.checked_in?'Yes':'No',teamLabel(b)])];
-    navigator.clipboard.writeText(rows.map(r=>r.join('\t')).join('\n')).then(()=>t.textContent='Copied');
+    const rows=exportRows();
+    navigator.clipboard.writeText(rows.map(r=>r.map(v=>String(v??'').replace(/[\t\r\n]+/g,' ').replace(/^[=+\-@]/,"'$&")).join('\t')).join('\n')).then(()=>t.textContent='Copied');
   }
 });
 
@@ -495,7 +530,9 @@ document.addEventListener('submit',async e=>{
   if(id=='bf'){
     if($('web').value)return; // hidden field: only bots fill it
     const name=$('bn').value.trim(), $email=$('bm').value.trim(), ev=events.find(x=>x.id==e.target.dataset.id);
-    const {data,error}=await db.rpc('book_event',{p_event:+e.target.dataset.id,p_name:name,p_phone:$('bp').value,p_email:$('bm').value,p_qty:+$('bq').value});
+    const answers=Object.fromEntries([...e.target.querySelectorAll('[data-q]')].map(x=>[x.dataset.q,x.value.trim()]).filter(x=>x[1]));
+    const who={p_event:+e.target.dataset.id,p_name:name,p_phone:$('bp').value,p_email:$('bm').value};
+    const {data,error}=Object.keys(answers).length?await db.rpc('register_event',{...who,p_details:answers}):await db.rpc('book_event',{...who,p_qty:1});
     if(!fail(error)){ await visit(); if(ev.team_size>1)remember(data,$email); showTicket(data,name,ev) }
   }else{
     const event={name:$('en').value,date:$('ed').value,time:readTime('s'),team_size:+$('xs').value,team_rules:$('xr').value.trim()||null,end_time:readTime('n'),mode:$('xm').value,link:$('xl').value.trim()||null,link_label:$('xn').value.trim()||null,about:$('xa').value.trim()||null,prizes:$('xp').value.trim()||null,instructions:$('xi').value.trim()||null,venue:$('ev').value,seats:+$('es').value};
@@ -769,6 +806,16 @@ document.getElementById('mOut').onclick=async()=>{
 .seat form .wide{grid-column:1/-1}
 .seat form button{width:100%;min-height:52px}.seat form small{display:block;margin-top:10px;text-align:center;color:var(--muted)}
 @media (max-width:560px){.seat form{grid-template-columns:minmax(0,1fr);padding:20px}.seat-head{padding:20px}}
+</style>
+<style>
+.panel.seat{max-width:720px}
+.seat form{align-items:start}
+.seat form h3{margin:12px 0 0;padding-bottom:8px;border-bottom:1px solid var(--line);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--blue)}
+.seat form select{width:100%;min-width:0;min-height:50px;border-radius:12px}
+.seat form label i{font-style:normal;font-weight:400;font-size:12px;opacity:.7}
+.seat form label.agree{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:13px}
+.seat form label.agree input{flex:none;width:20px;height:20px;min-height:0;margin:0}
+.who-more{font-size:12px;margin-top:4px;max-width:260px;overflow-wrap:anywhere}
 </style>
 </body>
 </html>

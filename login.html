@@ -21,7 +21,7 @@ button.role{font:inherit;text-align:center;cursor:pointer}
 .flip{display:grid;perspective:1400px;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,.7,.2,1)}
 .flip>.card{grid-area:1/1;min-width:0;align-self:start;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .rear{transform:rotateY(180deg)}.flip.turned{transform:rotateY(180deg)}
-.rear h2{margin:0;text-align:center;font:700 1.6rem Sora,system-ui,sans-serif}.note{margin:4px 0 18px;text-align:center;color:#5b667a;font-size:13px}
+#guest h2,.rear h2{margin:0;text-align:center;font:700 1.6rem Sora,system-ui,sans-serif}.note{margin:4px 0 18px;text-align:center;color:#5b667a;font-size:13px}
 .alert{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:#fdecea;color:#8c1d15;font-size:14px}
 @media (prefers-reduced-motion:reduce){.flip{transition:none}}
 .card{background:#fff;color:#10182b;color-scheme:light;border-radius:20px;overflow:hidden;text-align:left;box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
@@ -54,29 +54,20 @@ a.btn{display:grid;place-items:center;text-decoration:none}
 <h1>Connect. Build. Launch.</h1>
 <p class="sub">Choose who you are.</p>
 <div class="roles">
-  <button type="button" class="role on" id="asMember" aria-pressed="true"><b>Participant</b><span>Log in or sign up as a member</span></button>
+  <button type="button" class="role on" id="asMember" aria-pressed="true"><b>Participant</b><span>Log in with Google</span></button>
   <button type="button" class="role" id="asOrg" aria-pressed="false"><b>Organiser</b><span>NODE team only</span></button>
 </div>
 <a class="back" href="./">&larr; Back to events</a>
 <div class="flip" id="flip">
 <div class="card front" id="front">
-  <div class="tabs" id="tabs"><button type="button" id="inTab" aria-pressed="true">Log In</button><button type="button" id="upTab" aria-pressed="false">Sign Up</button></div>
   <div class="pad">
     <p id="msg" role="alert" hidden></p>
     <div id="guest">
-      <form id="form">
-        <label id="nameRow" hidden>Full name<input id="name" type="text" autocomplete="name" maxlength="80"></label>
-        <label>Email<input id="email" type="email" autocomplete="email" required></label>
-        <label>Password<span class="pw"><input id="password" type="password" autocomplete="current-password" minlength="6" required><button type="button" id="show">Show</button></span></label>
-        <div class="line" id="extra"><label><input type="checkbox" id="remember" checked> Remember me</label><button type="button" class="link" id="forgot">Forgot password?</button></div>
-        <button class="btn" id="go">Log In</button>
-      </form>
-      <div class="or">or</div>
+      <h2>Participant login</h2><p class="note">Use your Google account to continue.</p>
       <button type="button" class="btn alt" id="google">Continue with Google</button>
     </div>
     <div id="account" hidden>
       <h2 id="hello"></h2><p id="who"></p>
-      <p id="verify" hidden>Please verify your email using the link we sent you. <button type="button" class="link" id="resend">Send it again</button></p>
       <a class="btn" href="./">Go to events</a>
       <button type="button" class="btn alt" id="out">Log out</button>
     </div>
@@ -101,21 +92,10 @@ a.btn{display:grid;place-items:center;text-decoration:none}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let signup=false, auth=null, busy=false;
+let auth=null, busy=false;
 function say(text,ok){ $('msg').textContent=text||''; $('msg').hidden=!text; $('msg').className=ok?'ok':'' }
-function mode(up){
-  signup=up; say('');
-  $('inTab').setAttribute('aria-pressed',!up); $('upTab').setAttribute('aria-pressed',up);
-  $('nameRow').hidden=!up; $('name').required=up; $('extra').hidden=up;
-  $('password').autocomplete=up?'new-password':'current-password';
-  $('go').textContent=up?'Create account':'Log In';
-}
 function explain(e){
   const c=(e&&e.code)||'';
-  if(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Email or password is not correct.';
-  if(/email-already-in-use/.test(c)) return 'This email already has an account. Use Log In.';
-  if(/weak-password|password-does-not-meet/.test(c)) return 'Use a stronger password (at least 6 characters).';
-  if(/invalid-email/.test(c)) return 'Enter a valid email address.';
   if(/too-many-requests/.test(c)) return 'Too many tries. Please wait a few minutes.';
   if(/network/.test(c)) return 'No internet connection. Please try again.';
   if(/popup-blocked/.test(c)) return 'Your browser blocked the Google window. Allow pop-ups and try again.';
@@ -126,49 +106,26 @@ function explain(e){
 async function run(task){
   if(busy) return;
   if(!auth){ say('Login is not set up yet. Please check back soon.'); return }
-  busy=true; say(''); $('go').disabled=$('google').disabled=true;
+  busy=true; say(''); $('google').disabled=true;
   try{ await task() }catch(e){ say(explain(e)) }
-  busy=false; $('go').disabled=$('google').disabled=false;
+  busy=false; $('google').disabled=false;
 }
 const wanted=new URLSearchParams(location.search).get('book');
 const target=wanted?'./#book-'+encodeURIComponent(wanted):'./';
 const enter=()=>{ if(wanted) location.replace(target) };
 if(wanted){
-  document.querySelector('.sub').textContent='Log in or sign up to book your seat.';
+  document.querySelector('.sub').textContent='Log in with Google to book your seat.';
   document.querySelector('a.btn').href=target;
   document.querySelector('a.btn').textContent='Continue to booking';
 }
-const keep=()=>auth.setPersistence($('remember').checked?'local':'session');
 function show(user){
-  $('guest').hidden=$('tabs').hidden=!!user; $('account').hidden=!user;
+  $('guest').hidden=!!user; $('account').hidden=!user;
   if(!user) return;
   $('hello').textContent='Welcome'+(user.displayName?', '+user.displayName:'');
   $('who').textContent=user.email||'';
-  $('verify').hidden=user.emailVerified;
 }
-$('inTab').onclick=()=>mode(false);
-$('upTab').onclick=()=>mode(true);
-$('show').onclick=()=>{ const hide=$('password').type=='text'; $('password').type=hide?'password':'text'; $('show').textContent=hide?'Show':'Hide' };
-$('form').onsubmit=e=>{ e.preventDefault(); run(async()=>{
-  const email=$('email').value.trim(), pw=$('password').value;
-  if(signup){
-    await keep();
-    const {user}=await auth.createUserWithEmailAndPassword(email,pw);
-    await user.updateProfile({displayName:$('name').value.trim()});
-    await user.sendEmailVerification().catch(()=>{});
-    show(user); say('Account created.',true);
-  }else{ await keep(); await auth.signInWithEmailAndPassword(email,pw); enter() }
-  $('password').value='';
-})};
 $('google').onclick=()=>run(async()=>{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); enter() });
-$('forgot').onclick=()=>run(async()=>{
-  const email=$('email').value.trim();
-  if(!email){ say('Type your email above, then press "Forgot password?".'); return }
-  await auth.sendPasswordResetEmail(email);
-  say('If an account exists for this email, a reset link has been sent.',true);
-});
-$('resend').onclick=()=>run(async()=>{ await auth.currentUser.sendEmailVerification(); say('Verification email sent.',true) });
-$('out').onclick=()=>run(async()=>{ await auth.signOut(); mode(false) });
+$('out').onclick=()=>run(async()=>{ await auth.signOut() });
 
 // organiser side of the card: same Supabase login as the organiser panel (publishable key, safe to be public)
 let org=null;

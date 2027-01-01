@@ -131,7 +131,15 @@ async function run(task){
   try{ await task() }catch(e){ say(explain(e)) }
   busy=false; $('go').disabled=$('google').disabled=false;
 }
-const welcome=location.search=='?welcome', enter=()=>{ if(welcome) location.replace('./') };
+const welcome=location.search=='?welcome', wanted=new URLSearchParams(location.search).get('book');
+const target=wanted?'./#book-'+encodeURIComponent(wanted):'./';
+const enter=()=>{ if(welcome||wanted) location.replace(target) };
+if(wanted){
+  document.querySelector('.sub').textContent='Log in or sign up to book your seat.';
+  document.querySelector('.back').textContent='\u2190 Back to events';
+  document.querySelector('a.btn').href=target;
+  document.querySelector('a.btn').textContent='Continue to booking';
+}
 const keep=()=>auth.setPersistence($('remember').checked?'local':'session');
 function show(user){
   $('guest').hidden=$('tabs').hidden=!!user; $('account').hidden=!user;

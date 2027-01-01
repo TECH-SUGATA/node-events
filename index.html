@@ -138,6 +138,7 @@ header #theme{color:#f5f5f4!important;border-color:#47474d;padding:8px 14px}
 <footer class="foot"><p>A connected national ecosystem transforming ambitious individuals into creators, leaders, innovators, and startup founders.</p><p><b>Delhi NCR Launch Summit · January 2027</b></p><p class="note">NODE Ecosystem. Connect → Collaborate → Create → Execute → Grow. Building toward 10+ launched startups in 2027.</p></footer>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="firebase-config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // PASTE YOUR TWO VALUES FROM SUPABASE HERE
@@ -219,6 +220,34 @@ function calendar(e){
   const clean=t=>String(t).replace(/([\\;,])/g,'\\$1').replace(/[\r\n]+/g,' ');
   const start=new Date(e.date+'T'+e.time+'+05:30');
   download('node-event.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//NODE//Events//EN','BEGIN:VEVENT','UID:node-'+e.id+'@node-events','DTSTAMP:'+stamp(new Date()),'DTSTART:'+stamp(start),'DTEND:'+stamp((e.end_time?new Date(e.date+'T'+e.end_time+'+05:30'):new Date(+start+7200000))),'SUMMARY:'+clean(e.name),'LOCATION:'+clean(e.venue),'END:VEVENT','END:VCALENDAR'].join('\r\n'),'text/calendar');
+}
+
+// participants log in (Firebase) before booking, once Firebase is set up in firebase-config.js
+let memberReady;
+const loadScript=src=>new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>{ s.remove(); no(new Error('load failed')) }; document.head.append(s) });
+async function member(){
+  const c=window.NODE_FIREBASE;
+  memberReady??=(async()=>{
+    for(const part of ['app','auth']) await loadScript(`https://cdn.jsdelivr.net/npm/firebase@13.5.1/firebase-${part}-compat.js`);
+    firebase.initializeApp(c);
+    await new Promise(done=>{ const stop=firebase.auth().onAuthStateChanged(()=>{ done(); queueMicrotask(()=>stop()) }) });
+  })().catch(e=>{ memberReady=null; throw e });
+  await memberReady;
+  return firebase.auth().currentUser;
+}
+async function book(id){
+  if(!window.NODE_FIREBASE?.apiKey) return bookForm(id);
+  let user;
+  try{ user=await member() }catch{ fail({message:'Could not check your login. Please try again.'}); $('msg').scrollIntoView({block:'center'}); return }
+  if(!user){ location.href='login.html?book='+encodeURIComponent(id); return }
+  bookForm(id);
+  $('bn').value=user.displayName||''; $('bm').value=user.email||'';
+}
+// back from the login page: open the booking form that was asked for
+function resumeBooking(){
+  const id=(location.hash.match(/^#book-([\w-]+)$/)||[])[1]; if(!id) return;
+  history.replaceState(null,'',location.pathname+location.search);
+  const e=events.find(x=>x.id==id); if(e&&!past(e)&&e.seats>e.booked) book(id);
 }
 
 function bookForm(id){
@@ -391,7 +420,7 @@ document.addEventListener('click',async e=>{
   if(t.id=='vBtn'){view='visit';render()}
   else if(t.id=='aBtn'){view='admin';await render();scrollTo(0,0)}
   else if(t.id=='out'){await db.auth.signOut();render()}
-  else if(d.book)bookForm(d.book);
+  else if(d.book)book(d.book);
   else if('when' in d){showPast=!!d.when;await visit();$('list').previousElementSibling.scrollIntoView()}
   else if(d.tab){tab=d.tab;showTab()}
   else if(d.edit)editEvent(d.edit);
@@ -482,7 +511,7 @@ document.addEventListener('submit',async e=>{
 });
 
 if(SUPABASE_URL.startsWith('PASTE'))$('msg').textContent='Setup needed: paste your Supabase URL and key in index.html.';
-else{ db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY); render().then(()=>{ if(invite)teamPanel() }) }
+else{ db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY); render().then(()=>{ if(invite)teamPanel(); else resumeBooking() }) }
 addEventListener('hashchange',()=>{ const m=location.hash.match(/^#team-([A-Z0-9]{8})$/i); if(m){ invite=m[1]; view='visit'; render().then(teamPanel) } });
 </script>
 <script>

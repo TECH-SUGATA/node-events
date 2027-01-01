@@ -257,7 +257,7 @@ async function removePoster(url){
 async function admin(){
   const {data:{session}}=await db.auth.getSession();
   if(!session){
-    $('main').innerHTML=`<div class="panel login"><h1>Organiser login</h1><p class="note">For the NODE team only.</p><form id="lf"><label>Email<input id="le" type="email" required></label><label>Password<input id="lp" type="password" required></label><div><button>Log in</button></div></form></div>`;
+    location.replace('login.html#organiser'); // the organiser login is on the flip card
     return;
   }
   const {data:ok}=await db.rpc('is_admin');
@@ -464,9 +464,6 @@ document.addEventListener('submit',async e=>{
     const name=$('bn').value.trim(), $email=$('bm').value.trim(), ev=events.find(x=>x.id==e.target.dataset.id);
     const {data,error}=await db.rpc('book_event',{p_event:+e.target.dataset.id,p_name:name,p_phone:$('bp').value,p_email:$('bm').value,p_qty:+$('bq').value});
     if(!fail(error)){ await visit(); if(ev.team_size>1)remember(data,$email); showTicket(data,name,ev) }
-  }else if(id=='lf'){
-    const {error}=await db.auth.signInWithPassword({email:$('le').value,password:$('lp').value});
-    if(!fail(error))await render();
   }else{
     const event={name:$('en').value,date:$('ed').value,time:readTime('s'),team_size:+$('xs').value,team_rules:$('xr').value.trim()||null,end_time:readTime('n'),mode:$('xm').value,link:$('xl').value.trim()||null,link_label:$('xn').value.trim()||null,about:$('xa').value.trim()||null,prizes:$('xp').value.trim()||null,instructions:$('xi').value.trim()||null,venue:$('ev').value,seats:+$('es').value};
     if(event.end_time&&event.end_time<=event.time){ fail({message:'End time must be after the start time.'}); $('msg').scrollIntoView({block:'center'}); button.disabled=false; return }

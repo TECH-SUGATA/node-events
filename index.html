@@ -121,7 +121,7 @@ header #theme{color:#f5f5f4!important;border-color:#47474d;padding:8px 14px}
 <p id="msg" class="err" role="alert"></p>
 <main id="main"><p class="note">Loading events...</p></main>
 <div id="about">
-<section><h2>How NODE turns <em>ambition</em> into <em>action</em></h2><p class="lead">Explore the five-step <em>NODE</em> execution engine.</p><ol class="steps"><li><b>01</b><h3>Connect</h3></li><li><b>02</b><h3>Collaborate</h3></li><li><b>03</b><h3>Create</h3></li><li><b>04</b><h3>Execute</h3><p><em>Structured Sprint Delivery.</em> Ship consistently with Kanban sprint boards, milestone reviews, CIO alignment tracking, and expert mentor clinics.</p></li><li><b>05</b><h3>Grow</h3></li></ol></section>
+<section><h2>How NODE turns <em>ambition</em> into <em>action</em></h2><p class="lead">Explore the five-step <em>NODE</em> execution engine.</p><ol class="steps"><li><b>01</b><h3>Connect</h3><p>Meet builders, designers, developers and innovators from different disciplines.</p></li><li><b>02</b><h3>Collaborate</h3><p>Find collaborators and form a multidisciplinary team around an idea.</p></li><li><b>03</b><h3>Create</h3><p>Discuss concepts and work towards building something tangible.</p></li><li><b>04</b><h3>Execute</h3><p><em>Structured Sprint Delivery.</em> Ship consistently with Kanban sprint boards, milestone reviews, CIO alignment tracking, and expert mentor clinics.</p></li><li><b>05</b><h3>Grow</h3><p>Share knowledge, discover opportunities and take your ideas forward.</p></li></ol></section>
 <section id="community"><h2>What we <em>do</em></h2>
 <div class="two"><div><h3>What is NODE</h3><p>NODE is an emerging <em>multidisciplinary community</em> designed to bring together <em>students, creators, innovators and aspiring builders.</em></p><p>It aims to provide a shared space where people can connect beyond their <em>academic disciplines, exchange knowledge, discover opportunities and explore collaborative possibilities.</em></p><p>Connections that encourage individuals to <em>learn, experiment and build</em> together.</p></div>
 <div><h3>Why NODE</h3><p>Students may have ideas but lack access to <em>collaborators</em>. Individuals may want to explore unfamiliar fields but struggle to find the right community. Talented people may work independently without realizing how much they could achieve together.</p><p><em>NODE</em> aims to address this gap by creating a connected environment where people can discover one another, <em>share their interests and explore opportunities collectively.</em></p></div></div>
@@ -599,6 +599,15 @@ nav.site button{background:transparent;border-color:transparent;color:var(--ink)
 <style>
 .hero{overflow:hidden}.hero:has(#globe){padding-bottom:0}
 #globe{display:block;grid-column:1/-1;width:calc(100% + 2*clamp(20px,4vw,48px));margin:24px calc(-1*clamp(20px,4vw,48px)) 0;height:clamp(150px,26vw,300px);max-width:none;pointer-events:none;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+</style>
+<style>
+/* five steps: one row on wide screens, a full-width list on smaller ones, never a lone card */
+.steps{grid-template-columns:repeat(5,minmax(0,1fr))}.steps h3{overflow-wrap:anywhere}
+@media (max-width:1000px){
+.steps{grid-template-columns:minmax(0,1fr)}
+.steps li{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:14px;align-content:start}
+.steps b{grid-row:span 2;font-size:1.7rem}.steps h3{margin:0 0 4px}.steps p{grid-column:2;font-size:14px}
+}
 </style>
 </body>
 </html>

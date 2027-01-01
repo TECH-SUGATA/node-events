@@ -411,7 +411,7 @@ document.addEventListener('click',async e=>{
 async function render(){
   fail(null);
   $('vBtn').className=view=='visit'?'':'alt';
-  $('aBtn').className=view=='admin'?'':'alt';
+
   $('about').hidden=view!='visit'; document.querySelector('.foot').hidden=view!='visit';
   await (view=='visit'?visit():organiser());
 }
@@ -419,7 +419,6 @@ async function render(){
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button'); if(!t||!db)return; const d=t.dataset;
   if(t.id=='vBtn'){view='visit';render()}
-  else if(t.id=='aBtn'){view='admin';await render();scrollTo(0,0)}
   else if(t.id=='out'){await db.auth.signOut();render()}
   else if(d.book)book(d.book);
   else if('when' in d){showPast=!!d.when;await visit();$('list').previousElementSibling.scrollIntoView()}

@@ -37,6 +37,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;min-width:0;m
 .line label{display:flex;align-items:center;gap:8px;font-weight:400}
 .btn{min-height:48px;border-radius:10px;border:1px solid #0b6e5f;background:#0b6e5f;color:#fff;font:600 15px Inter,system-ui,sans-serif;cursor:pointer;width:100%}
 .btn.alt,.pw button{background:#fff;color:#10182b;border:1px solid #d5dedb;border-radius:10px;cursor:pointer;font-weight:600}
+#google{display:flex;align-items:center;justify-content:center;gap:12px}
 .btn:disabled{opacity:.55;cursor:default}
 a.btn{display:grid;place-items:center;text-decoration:none}
 .link{border:0;background:none;padding:0;color:#0b6e5f;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
@@ -72,7 +73,7 @@ a.btn{display:grid;place-items:center;text-decoration:none}
         <button class="btn" id="go">Log In</button>
       </form>
       <div class="or">or</div>
-      <button type="button" class="btn alt" id="google">Continue with Google</button>
+      <button type="button" class="btn alt" id="google"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20" onerror="this.remove()">Continue with Google</button>
     </div>
     <div id="account" hidden>
       <h2 id="hello"></h2><p id="who"></p>

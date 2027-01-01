@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script>try{sessionStorage.setItem('node-entered','1')}catch{}</script>
 <title>Log in or sign up | NODE</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;600&display=swap">
 <style>
@@ -58,7 +57,7 @@ a.btn{display:grid;place-items:center;text-decoration:none}
   <button type="button" class="role on" id="asMember" aria-pressed="true"><b>Participant</b><span>Log in or sign up as a member</span></button>
   <button type="button" class="role" id="asOrg" aria-pressed="false"><b>Organiser</b><span>NODE team only</span></button>
 </div>
-<a class="back" href="./">Continue without login &rarr;</a>
+<a class="back" href="./">&larr; Back to events</a>
 <div class="flip" id="flip">
 <div class="card front" id="front">
   <div class="tabs" id="tabs"><button type="button" id="inTab" aria-pressed="true">Log In</button><button type="button" id="upTab" aria-pressed="false">Sign Up</button></div>
@@ -131,12 +130,11 @@ async function run(task){
   try{ await task() }catch(e){ say(explain(e)) }
   busy=false; $('go').disabled=$('google').disabled=false;
 }
-const welcome=location.search=='?welcome', wanted=new URLSearchParams(location.search).get('book');
+const wanted=new URLSearchParams(location.search).get('book');
 const target=wanted?'./#book-'+encodeURIComponent(wanted):'./';
-const enter=()=>{ if(welcome||wanted) location.replace(target) };
+const enter=()=>{ if(wanted) location.replace(target) };
 if(wanted){
   document.querySelector('.sub').textContent='Log in or sign up to book your seat.';
-  document.querySelector('.back').textContent='\u2190 Back to events';
   document.querySelector('a.btn').href=target;
   document.querySelector('a.btn').textContent='Continue to booking';
 }
@@ -200,7 +198,11 @@ const config=window.NODE_FIREBASE;
 if(window.firebase&&config&&config.apiKey){
   firebase.initializeApp(config); auth=firebase.auth();
   auth.onAuthStateChanged(user=>{ show(user); if(user&&!busy) enter() });
-}else say('Member accounts are coming soon. You can continue without login.',true);
+}else{
+  say('Member accounts are coming soon.'+(wanted?' You can book without login for now.':''),true);
+  if(wanted){ const skip=document.querySelector('.back'); skip.textContent='Continue booking without login \u2192'; skip.href=target;
+    skip.onclick=()=>{ try{sessionStorage.setItem('node-guest','1')}catch{} } }
+}
 </script>
 </body>
 </html>

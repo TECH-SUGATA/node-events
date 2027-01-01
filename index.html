@@ -3,10 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script>
-// first visit in this tab starts at the welcome (login) page; team invite and organiser links go straight in
-try{if(!location.hash&&!sessionStorage.getItem('node-entered')){sessionStorage.setItem('node-entered','1');location.replace('login.html?welcome')}}catch{}
-</script>
 <title>NODE events</title>
 <meta name="description" content="Book your seat for NODE community events. Connect, Build, Launch.">
 <meta property="og:title" content="NODE events">
@@ -222,7 +218,8 @@ function calendar(e){
   download('node-event.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//NODE//Events//EN','BEGIN:VEVENT','UID:node-'+e.id+'@node-events','DTSTAMP:'+stamp(new Date()),'DTSTART:'+stamp(start),'DTEND:'+stamp((e.end_time?new Date(e.date+'T'+e.end_time+'+05:30'):new Date(+start+7200000))),'SUMMARY:'+clean(e.name),'LOCATION:'+clean(e.venue),'END:VEVENT','END:VCALENDAR'].join('\r\n'),'text/calendar');
 }
 
-// participants log in (Firebase) before booking, once Firebase is set up in firebase-config.js
+// booking goes through the login page; logging in is required once Firebase is set up in firebase-config.js,
+// until then the login page offers to continue without it
 let memberReady;
 const loadScript=src=>new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>{ s.remove(); no(new Error('load failed')) }; document.head.append(s) });
 async function member(){
@@ -236,7 +233,11 @@ async function member(){
   return firebase.auth().currentUser;
 }
 async function book(id){
-  if(!window.NODE_FIREBASE?.apiKey) return bookForm(id);
+  if(!window.NODE_FIREBASE?.apiKey){
+    let guest; try{ guest=sessionStorage.getItem('node-guest') }catch{ guest=1 }
+    if(guest) return bookForm(id);
+    location.href='login.html?book='+encodeURIComponent(id); return;
+  }
   let user;
   try{ user=await member() }catch{ fail({message:'Could not check your login. Please try again.'}); $('msg').scrollIntoView({block:'center'}); return }
   if(!user){ location.href='login.html?book='+encodeURIComponent(id); return }

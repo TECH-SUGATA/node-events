@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+// first visit in this tab starts at the welcome (login) page; team invite and organiser links go straight in
+try{if(!location.hash&&!sessionStorage.getItem('node-entered')){sessionStorage.setItem('node-entered','1');location.replace('login.html?welcome')}}catch{}
+</script>
 <title>NODE events</title>
 <meta name="description" content="Book your seat for NODE community events. Connect, Build, Launch.">
 <meta property="og:title" content="NODE events">

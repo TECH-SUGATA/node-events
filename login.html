@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>try{sessionStorage.setItem('node-entered','1')}catch{}</script>
 <title>Log in or sign up | NODE</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;600&display=swap">
 <style>
@@ -37,7 +38,7 @@ a.btn{display:grid;place-items:center;text-decoration:none}
 #msg{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:#fdecea;color:#8c1d15;font-size:14px}
 #msg.ok{background:#e3f6ea;color:#0f5a2c}
 #account{text-align:center;overflow-wrap:anywhere}#account .btn{margin-top:10px}
-.back{display:inline-block;margin-top:22px;color:var(--mint);font-weight:600;text-decoration:none}
+.back{display:block;margin-bottom:16px;padding:13px 16px;border:1px solid rgba(159,252,236,.4);border-radius:12px;color:var(--mint);font-weight:600;text-decoration:none}.back:hover{background:rgba(159,252,236,.1)}
 :focus-visible{outline:2px solid #2bb39b;outline-offset:2px}
 </style>
 </head>
@@ -50,6 +51,7 @@ a.btn{display:grid;place-items:center;text-decoration:none}
   <a class="role on" href="#" aria-current="true"><b>Participant</b><span>Log in or sign up as a member</span></a>
   <a class="role" href="./#organiser"><b>Organiser</b><span>NODE team only</span></a>
 </div>
+<a class="back" href="./">Continue without login &rarr;</a>
 <div class="card">
   <div class="tabs" id="tabs"><button type="button" id="inTab" aria-pressed="true">Log In</button><button type="button" id="upTab" aria-pressed="false">Sign Up</button></div>
   <div class="pad">
@@ -73,7 +75,6 @@ a.btn{display:grid;place-items:center;text-decoration:none}
     </div>
   </div>
 </div>
-<a class="back" href="./">&larr; Back to events</a>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/firebase@13.5.1/firebase-app-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@13.5.1/firebase-auth-compat.js"></script>
@@ -109,6 +110,7 @@ async function run(task){
   try{ await task() }catch(e){ say(explain(e)) }
   busy=false; $('go').disabled=$('google').disabled=false;
 }
+const welcome=location.search=='?welcome', enter=()=>{ if(welcome) location.replace('./') };
 const keep=()=>auth.setPersistence($('remember').checked?'local':'session');
 function show(user){
   $('guest').hidden=$('tabs').hidden=!!user; $('account').hidden=!user;
@@ -128,10 +130,10 @@ $('form').onsubmit=e=>{ e.preventDefault(); run(async()=>{
     await user.updateProfile({displayName:$('name').value.trim()});
     await user.sendEmailVerification().catch(()=>{});
     show(user); say('Account created.',true);
-  }else{ await keep(); await auth.signInWithEmailAndPassword(email,pw) }
+  }else{ await keep(); await auth.signInWithEmailAndPassword(email,pw); enter() }
   $('password').value='';
 })};
-$('google').onclick=()=>run(async()=>{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()) });
+$('google').onclick=()=>run(async()=>{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); enter() });
 $('forgot').onclick=()=>run(async()=>{
   const email=$('email').value.trim();
   if(!email){ say('Type your email above, then press "Forgot password?".'); return }
@@ -144,8 +146,8 @@ $('out').onclick=()=>run(async()=>{ await auth.signOut(); mode(false) });
 const config=window.NODE_FIREBASE;
 if(window.firebase&&config&&config.apiKey){
   firebase.initializeApp(config); auth=firebase.auth();
-  auth.onAuthStateChanged(show);
-}else say('Login is not set up yet. Please check back soon.');
+  auth.onAuthStateChanged(user=>{ show(user); if(user&&!busy) enter() });
+}else say('Member accounts are coming soon. You can continue without login.',true);
 </script>
 </body>
 </html>

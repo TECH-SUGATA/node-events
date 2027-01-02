@@ -318,8 +318,8 @@ function keepTicket(code,name,ev){
 function ticketButton(){
   const n=myTickets().length, b=document.getElementById('myTicket');
   if(!b)return;
-  b.hidden=!n; b.querySelector('span').textContent=n>1?`My tickets (${n})`:'My ticket';
-  document.body.classList.toggle('has-ticket',!!n);
+  b.querySelector('span').textContent=n>1?`My tickets (${n})`:'My ticket';
+  document.body.classList.add('has-ticket');
 }
 function openTickets(){
   const box=document.getElementById('tickets'), list=box.querySelector('.list');
@@ -332,6 +332,9 @@ function openTickets(){
     item.querySelector('button').onclick=()=>ticketImage(t.code,t.name,t.ev,q.querySelector('canvas'));
     list.append(item);
   }
+  if(!list.children.length) list.innerHTML=ticketOwner()===null
+    ?'<article><h3>Log in to see your ticket</h3><p>Use the same account you booked with.</p><p><a href="login.html">Log in</a></p></article>'
+    :'<article><h3>No ticket on this device yet</h3><p>After you book a seat, your QR ticket is saved here.</p><p>Already booked? Give your name or phone number at the entrance.</p></article>';
   box.showModal();
 }
 
@@ -848,7 +851,7 @@ document.getElementById('mOut').onclick=async()=>{
 .seat form label.agree input{flex:none;width:20px;height:20px;min-height:0;margin:0}
 .who-more{font-size:12px;margin-top:4px;max-width:260px;overflow-wrap:anywhere}
 </style>
-<button type="button" id="myTicket" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/></svg><span>My ticket</span></button>
+<button type="button" id="myTicket"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/></svg><span>My ticket</span></button>
 <dialog id="tickets" aria-label="My tickets"><div class="top"><b>My tickets</b><button type="button" onclick="this.closest('dialog').close()">Close</button></div><p class="tip">Show the QR code at the entrance.</p><div class="list"></div></dialog>
 <style>
 #myTicket:not([hidden]){display:flex;align-items:center;gap:8px;position:fixed;z-index:30;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));min-height:50px;padding:0 20px;border:1px solid #9ffcec;border-radius:999px;background:#07100f;color:#9ffcec;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.35)}

@@ -296,18 +296,50 @@ function bookForm(id){
   $('book').scrollIntoView({behavior:'smooth'});
 }
 
+function ticketImage(code,name,ev,q){
+  const c=document.createElement('canvas'), g=c.getContext('2d');
+  c.width=600;c.height=760;g.fillStyle='#fff';g.fillRect(0,0,600,760);g.fillStyle='#000';g.textAlign='center';
+  g.font='bold 44px sans-serif';g.fillText('NODE',300,80);
+  g.font='28px sans-serif';g.fillText(ev.name,300,140,560);g.fillText(day(ev.date)+', '+when12(ev),300,185);g.fillText(ev.venue,300,230,560);g.fillText(name,300,285,560);
+  if(q)g.drawImage(q,120,320,360,360);
+  g.font='bold 32px monospace';g.fillText(code,300,730);
+  const l=document.createElement('a');l.href=c.toDataURL('image/png');l.download=code+'.png';l.click();
+}
+
+// booked tickets are remembered in this browser, for the person who booked them
+const savedTickets=()=>{ try{ const list=JSON.parse(localStorage.getItem('node-tickets')); return Array.isArray(list)?list:[] }catch{ return [] } };
+const ticketOwner=()=>window.firebase?.apps?.length?firebase.auth().currentUser?.uid||null:window.NODE_FIREBASE?.apiKey?null:'';
+const myTickets=()=>{ const uid=ticketOwner(); return uid===null?[]:savedTickets().filter(t=>t.uid===uid) };
+function keepTicket(code,name,ev){
+  const uid=ticketOwner()??'', {date,time,end_time,venue}=ev;
+  try{ localStorage.setItem('node-tickets',JSON.stringify([{code,name,uid,ev:{name:ev.name,date,time,end_time,venue}},...savedTickets().filter(t=>t.code!=code)].slice(0,20))) }catch{}
+  ticketButton();
+}
+function ticketButton(){
+  const n=myTickets().length, b=document.getElementById('myTicket');
+  if(!b)return;
+  b.hidden=!n; b.querySelector('span').textContent=n>1?`My tickets (${n})`:'My ticket';
+  document.body.classList.toggle('has-ticket',!!n);
+}
+function openTickets(){
+  const box=document.getElementById('tickets'), list=box.querySelector('.list');
+  list.innerHTML='';
+  for(const t of myTickets()){
+    const item=document.createElement('article');
+    item.innerHTML=`<h3>${esc(t.ev.name)}</h3><p>${day(t.ev.date)}, ${when12(t.ev)}<br>${esc(t.ev.venue)}</p><div class="code-qr"></div><p><b>${esc(t.name)}</b><br>Ticket code: <b>${esc(t.code)}</b></p><button type="button">Download ticket</button>`;
+    const q=item.querySelector('.code-qr');
+    if(window.QRCode)new QRCode(q,{text:t.code,width:180,height:180}); else q.hidden=true;
+    item.querySelector('button').onclick=()=>ticketImage(t.code,t.name,t.ev,q.querySelector('canvas'));
+    list.append(item);
+  }
+  box.showModal();
+}
+
 function showTicket(code,name,ev){
   $('book').innerHTML=`<div class="panel"><h3>Booking confirmed</h3><p>${esc(name)}, your ticket for ${esc(ev.name)} on ${day(ev.date)}.</p>${ev.team_size>1?'<p><button data-setup="1">Set up your team</button></p>':''}<div id="qr"></div>${extras(ev)}<p>Ticket code: <b>${esc(code)}</b></p><button id="save">Download ticket</button> <p class="note">Show this at the entrance.</p></div>`;
   if(window.QRCode)new QRCode($('qr'),{text:code,width:180,height:180}); else $('qr').hidden=true;
-  $('save').onclick=()=>{
-    const c=document.createElement('canvas'), g=c.getContext('2d'), q=$('qr').querySelector('canvas');
-    c.width=600;c.height=760;g.fillStyle='#fff';g.fillRect(0,0,600,760);g.fillStyle='#000';g.textAlign='center';
-    g.font='bold 44px sans-serif';g.fillText('NODE',300,80);
-    g.font='28px sans-serif';g.fillText(ev.name,300,140,560);g.fillText(day(ev.date)+', '+when12(ev),300,185);g.fillText(ev.venue,300,230,560);g.fillText(name,300,285,560);
-    if(q)g.drawImage(q,120,320,360,360);
-    g.font='bold 32px monospace';g.fillText(code,300,730);
-    const l=document.createElement('a');l.href=c.toDataURL('image/png');l.download=code+'.png';l.click();
-  };
+  $('save').onclick=()=>ticketImage(code,name,ev,$('qr').querySelector('canvas'));
+  keepTicket(code,name,ev);
   $('book').scrollIntoView();
 }
 
@@ -816,5 +848,23 @@ document.getElementById('mOut').onclick=async()=>{
 .seat form label.agree input{flex:none;width:20px;height:20px;min-height:0;margin:0}
 .who-more{font-size:12px;margin-top:4px;max-width:260px;overflow-wrap:anywhere}
 </style>
+<button type="button" id="myTicket" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/></svg><span>My ticket</span></button>
+<dialog id="tickets" aria-label="My tickets"><div class="top"><b>My tickets</b><button type="button" onclick="this.closest('dialog').close()">Close</button></div><p class="tip">Show the QR code at the entrance.</p><div class="list"></div></dialog>
+<style>
+#myTicket:not([hidden]){display:flex;align-items:center;gap:8px;position:fixed;z-index:30;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));min-height:50px;padding:0 20px;border:1px solid #9ffcec;border-radius:999px;background:#07100f;color:#9ffcec;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+body.has-ticket{padding-bottom:84px}
+#tickets{width:min(380px,calc(100% - 32px));max-height:86vh;padding:0 20px 20px;border:1px solid var(--line);border-radius:24px;background:var(--card);color:var(--ink);text-align:center}
+#tickets::backdrop{background:rgba(0,0,0,.65)}
+#tickets .top{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;padding:14px 0;background:var(--card)}
+.tip{margin:0;font-size:13px;color:var(--muted)}
+#tickets article{margin-top:14px;padding:18px;border:1px dashed var(--line);border-radius:18px;overflow-wrap:anywhere}
+#tickets h3{margin:0}
+.code-qr{width:204px;margin:12px auto;padding:12px;background:#fff;border-radius:12px}.code-qr img,.code-qr canvas{max-width:100%}
+</style>
+<script>
+document.getElementById('myTicket').onclick=openTickets;
+ticketButton();
+if(window.NODE_FIREBASE?.apiKey) member().then(()=>firebase.auth().onAuthStateChanged(ticketButton)).catch(()=>{});
+</script>
 </body>
 </html>

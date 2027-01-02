@@ -206,9 +206,50 @@ function card(e){
   const month=d.toLocaleDateString('en-IN',{month:'short'});
   const full=d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
   const cover=e.image_url
-    ?`<a class="poster" href="${esc(e.image_url)}" target="_blank" rel="noopener"><img class="glow" src="${esc(e.image_url)}" alt="" aria-hidden="true" loading="lazy"><img src="${esc(e.image_url)}" alt="Poster for ${esc(e.name)}" loading="lazy"></a>`
-    :'<div class="poster blank" aria-hidden="true">NODE</div>';
-  return `<article class="ticket ev"><div class="cover">${cover}<span class="stamp"><b>${d.getDate()}</b>${month}</span></div><div class="body"><div class="tags"><span class="chip ${closed?'':'open'}">${past(e)?'Ended':left<1?'Full':'Registrations open'}</span>${e.mode?`<span class="chip">${esc(e.mode)}</span>`:''}${e.team_size>1?`<span class="chip">Team of up to ${e.team_size}</span>`:''}</div><h3>${esc(e.name)}</h3><p class="venue">${esc(e.venue)} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.venue)}" target="_blank" rel="noopener">View on map</a></p><dl class="facts"><div><dt>Date</dt><dd>${full}</dd></div><div><dt>Starts</dt><dd>${when12(e)}</dd></div></dl><div class="seats"><span>${left<1?'No seats left':left<=5?`Only ${left} seats left`:`${left} of ${e.seats} seats left`}</span><span>${e.booked} booked</span></div><div class="bar"><i style="width:${Math.min(100,e.booked/e.seats*100)}%"></i></div>${extras(e)}<div class="row"><button data-book="${e.id}" ${closed?'disabled':''}>${past(e)?'Closed':left<1?'Sold out':'Book seat'}</button><button class="alt cal" data-cal="${e.id}" title="Add to calendar" aria-label="Add to calendar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg></button></div></div></article>`;
+    ?`<a class="poster" href="#event-${e.id}" aria-label="Details of ${esc(e.name)}"><img class="glow" src="${esc(e.image_url)}" alt="" aria-hidden="true" loading="lazy"><img src="${esc(e.image_url)}" alt="Poster for ${esc(e.name)}" loading="lazy"></a>`
+    :`<a class="poster blank" href="#event-${e.id}" aria-label="Details of ${esc(e.name)}">NODE</a>`;
+  return `<article class="ticket ev"><div class="cover">${cover}<span class="stamp"><b>${d.getDate()}</b>${month}</span></div><div class="body"><div class="tags"><span class="chip ${closed?'':'open'}">${past(e)?'Ended':left<1?'Full':'Registrations open'}</span>${e.mode?`<span class="chip">${esc(e.mode)}</span>`:''}${e.team_size>1?`<span class="chip">Team of up to ${e.team_size}</span>`:''}</div><h3><a href="#event-${e.id}">${esc(e.name)}</a></h3><p class="venue">${esc(e.venue)} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.venue)}" target="_blank" rel="noopener">View on map</a></p><dl class="facts"><div><dt>Date</dt><dd>${full}</dd></div><div><dt>Starts</dt><dd>${when12(e)}</dd></div></dl><div class="seats"><span>${left<1?'No seats left':left<=5?`Only ${left} seats left`:`${left} of ${e.seats} seats left`}</span><span>${e.booked} booked</span></div><div class="bar"><i style="width:${Math.min(100,e.booked/e.seats*100)}%"></i></div><a class="view" href="#event-${e.id}">View details &rarr;</a><div class="row"><button data-book="${e.id}" ${closed?'disabled':''}>${past(e)?'Closed':left<1?'Sold out':'Book seat'}</button><button class="alt cal" data-cal="${e.id}" title="Add to calendar" aria-label="Add to calendar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg></button></div></div></article>`;
+}
+
+// full page for one event, at #event-ID so the link can be shared
+function eventPage(){
+  const box=document.getElementById('evpage'), id=(location.hash.match(/^#event-([\w-]+)$/)||[])[1];
+  if(!box)return; // not on the page yet; the script below it will call again
+  const e=id&&events.find(x=>x.id==id);
+  if(!e){ if(box.open)box.close(); return }
+  const left=e.seats-e.booked, over=past(e), closed=over||left<1;
+  const days=Math.floor((new Date(e.date+'T'+e.time+'+05:30')-new Date())/864e5);
+  const link=/^https:\/\//i.test(e.link||'')?`<p><a class="out-link" href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">${esc(e.link_label||'Event link')} &#8599;</a></p>`:'';
+  const text=t=>t?`<p class="pre">${esc(t)}</p>`:'';
+  const tabs=[
+    ['Overview',(text(e.about)||'<p class="muted">Details will be added soon.</p>')+link],
+    ['Prizes',text(e.prizes)],
+    ['Instructions',text(e.instructions)],
+    ['Team',e.team_size>1?`<p>Teams of up to ${e.team_size}.</p>`+text(e.team_rules||'Book your seat first, then create or join a team from Menu, then My team.'):'']
+  ].filter(t=>t[1]);
+  const action=`<button type="button" class="go" data-book="${e.id}" ${closed?'disabled':''}>${over?'Registrations closed':left<1?'Sold out':'Register now'}</button>`;
+  box.innerHTML=`<div class="ep-top"><button type="button" class="alt" data-shut="1">&larr; All events</button><button type="button" class="alt" data-copy="${esc(location.href)}">Share</button></div>
+  ${e.image_url?`<a class="ep-banner" href="${esc(e.image_url)}" target="_blank" rel="noopener"><img class="glow" src="${esc(e.image_url)}" alt="" aria-hidden="true"><img src="${esc(e.image_url)}" alt="Poster for ${esc(e.name)}"></a>`:'<div class="ep-banner blank" aria-hidden="true">NODE</div>'}
+  <div class="ep-head"><div class="tags"><span class="chip ${closed?'':'open'}">${over?'Ended':left<1?'Full':'Registrations open'}</span>${e.mode?`<span class="chip">${esc(e.mode)}</span>`:''}</div><h2>${esc(e.name)}</h2><p class="muted">by NODE · ${esc(e.venue)}</p></div>
+  <div class="ep-grid">
+    <aside>
+      <p class="count">${over?'This event has ended':days<1?'Starts within a day':days==1?'Starts in 1 day':`Starts in ${days} days`}</p>
+      <dl><dt>Date</dt><dd>${day(e.date)}</dd><dt>Time</dt><dd>${when12(e)}</dd><dt>Venue</dt><dd>${esc(e.venue)}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.venue)}" target="_blank" rel="noopener">View on map</a></dd><dt>Team size</dt><dd>${e.team_size>1?'Up to '+e.team_size:'Individual'}</dd></dl>
+      <div class="seats"><span>${left<1?'No seats left':left+' seats left'}</span><span>${e.booked} registered</span></div><div class="bar"><i style="width:${Math.min(100,e.booked/e.seats*100)}%"></i></div>
+      ${action}<button type="button" class="alt" data-cal="${e.id}">Add to calendar</button>
+    </aside>
+    <div class="ep-main">
+      <div class="ep-tabs" role="tablist">${tabs.map((t,i)=>`<button type="button" role="tab" data-pane="${i}" aria-selected="${!i}">${t[0]}</button>`).join('')}</div>
+      ${tabs.map((t,i)=>`<section data-body="${i}" ${i?'hidden':''}><h3>${t[0]}</h3>${t[1]}</section>`).join('')}
+    </div>
+  </div>
+  <div class="ep-bar">${action}</div>`;
+  if(!box.open)box.showModal();
+  box.scrollTop=0;
+}
+function shutEvent(){
+  if(/^#event-/.test(location.hash)) history.replaceState(null,'',location.pathname+location.search);
+  const box=document.getElementById('evpage'); if(box.open)box.close();
 }
 
 function download(name,text,type){
@@ -623,7 +664,7 @@ document.addEventListener('submit',async e=>{
 });
 
 if(SUPABASE_URL.startsWith('PASTE'))$('msg').textContent='Setup needed: paste your Supabase URL and key in index.html.';
-else{ db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY); render().then(()=>{ if(invite)teamPanel(); else resumeBooking() }) }
+else{ db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY); render().then(()=>{ if(invite)teamPanel(); else resumeBooking(); eventPage() }) }
 addEventListener('hashchange',()=>{ const m=location.hash.match(/^#team-([A-Z0-9]{8})$/i); if(m){ invite=m[1]; view='visit'; render().then(teamPanel) } });
 </script>
 <script>
@@ -906,5 +947,58 @@ document.getElementById('myTicket').onclick=openTickets;
 ticketButton();
 if(window.NODE_FIREBASE?.apiKey) member().then(()=>firebase.auth().onAuthStateChanged(loadAccountTickets)).catch(()=>{});
 </script>
+<dialog id="evpage" aria-label="Event details"></dialog>
+<script>
+(()=>{
+  const box=document.getElementById('evpage');
+  // runs before the page's own button handlers
+  box.addEventListener('click',e=>{
+    const b=e.target.closest('button'); if(!b)return;
+    if(b.dataset.shut) shutEvent();
+    else if(b.dataset.book) shutEvent();
+    else if(b.dataset.pane){
+      box.querySelectorAll('[data-pane]').forEach(x=>x.setAttribute('aria-selected',x===b));
+      box.querySelectorAll('[data-body]').forEach(x=>x.hidden=x.dataset.body!==b.dataset.pane);
+    }
+  });
+  box.addEventListener('close',()=>{ if(!box.open) shutEvent() });
+  addEventListener('hashchange',eventPage);
+  if(events.length) eventPage(); // events arrived before this part of the page
+})();
+</script>
+<style>
+.ticket.ev h3 a{color:inherit;text-decoration:none}.ticket.ev a.poster.blank{display:grid;text-decoration:none}
+.view{align-self:flex-start;font-weight:600;font-size:14px;text-decoration:none}
+#evpage{width:min(1040px,100%);max-width:100%;height:100%;max-height:100%;margin:auto;padding:0 20px 28px;border:0;background:var(--bg);color:var(--ink);overflow-x:hidden}
+#evpage::backdrop{background:rgba(0,0,0,.75)}
+.ep-top{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;gap:12px;padding:14px 0;background:var(--bg)}
+.ep-banner{position:relative;display:block;overflow:hidden;aspect-ratio:21/9;max-height:340px;width:100%;border-radius:24px;background:#07100f}
+.ep-banner img{position:relative;width:100%;height:100%;object-fit:contain}
+.ep-banner img.glow{position:absolute;inset:0;object-fit:cover;filter:blur(30px) brightness(.55);transform:scale(1.25)}
+.ep-banner.blank{display:grid;place-items:center;font:700 2.6rem Sora,system-ui,sans-serif;letter-spacing:.3em;color:#9ffcec;background:radial-gradient(circle at 25% 20%,#17463c,transparent 60%),#07100f}
+.ep-head{padding:22px 0}.ep-head h2{margin:12px 0 4px;font-size:clamp(1.7rem,5vw,2.6rem);overflow-wrap:anywhere}
+#evpage .muted{margin:0;color:var(--muted)}
+#evpage a{color:var(--blue)}
+.ep-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.ep-grid aside{grid-column:2;grid-row:1;position:sticky;top:76px;display:grid;gap:12px;padding:22px;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:var(--shadow)}
+.ep-main{grid-column:1;grid-row:1;min-width:0;padding:8px 24px 24px;border:1px solid var(--line);border-radius:22px;background:var(--card);overflow-wrap:anywhere}
+.count{margin:0;font-weight:700;color:var(--blue)}
+#evpage dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;font-size:14px}#evpage dt{color:var(--muted)}#evpage dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+#evpage aside .seats{margin:4px 0 -4px}
+#evpage .go{min-height:50px;font-size:16px}
+.ep-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.ep-tabs button,.ep-tabs button:hover:not(:disabled){flex:none;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;box-shadow:none;color:var(--muted)!important}
+.ep-tabs button[aria-selected=true]{border-bottom-color:var(--blue);color:var(--ink)!important}
+.ep-main .pre{white-space:pre-line;line-height:1.75}
+.ep-bar{display:none}
+@media (max-width:760px){
+#evpage{padding:0 14px}
+.ep-banner{aspect-ratio:16/10;border-radius:18px}
+.ep-grid{grid-template-columns:minmax(0,1fr)}
+.ep-grid aside{grid-column:1;position:static}.ep-grid aside .go{display:none}
+.ep-main{grid-column:1;grid-row:2;padding:6px 16px 20px}
+.ep-bar{display:grid;position:sticky;bottom:0;z-index:3;margin-top:16px;padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+}
+</style>
 </body>
 </html>

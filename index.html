@@ -368,7 +368,7 @@ async function openTickets(){
   }
   if(!list.children.length) list.innerHTML=ticketOwner()===null
     ?'<article><h3>Log in to see your ticket</h3><p>Use the same account you booked with.</p><p><a href="login.html">Log in</a></p></article>'
-    :'<article><h3>No ticket yet</h3><p>After you book a seat, your QR ticket is shown here.</p><p>Already booked? Give your name or phone number at the entrance.</p></article>';
+    :'<article><h3>No ticket yet</h3><p>After you book a seat, your QR ticket is shown here.</p><p>Already booked? Log in with the same email and verify it, or give your name or phone number at the entrance.</p></article>';
 }
 
 function showTicket(code,name,ev){
@@ -603,6 +603,8 @@ document.addEventListener('submit',async e=>{
     const [fn,args]=Object.keys(answers).length?['register_event',{...who,p_details:answers}]:['book_event',{...who,p_qty:1}];
     const {data,error}=await loadAccountTickets()?await asMember(fn,args):await db.rpc(fn,args);
     if(!fail(error)){ await loadAccountTickets(); await visit(); if(ev.team_size>1)remember(data,$email); showTicket(data,name,ev) }
+    // already booked: show the ticket (only the owner's tickets can appear here)
+    else if(/already has a booking/i.test(error.message)) await openTickets();
   }else{
     const event={name:$('en').value,date:$('ed').value,time:readTime('s'),team_size:+$('xs').value,team_rules:$('xr').value.trim()||null,end_time:readTime('n'),mode:$('xm').value,link:$('xl').value.trim()||null,link_label:$('xn').value.trim()||null,about:$('xa').value.trim()||null,prizes:$('xp').value.trim()||null,instructions:$('xi').value.trim()||null,venue:$('ev').value,seats:+$('es').value};
     if(event.end_time&&event.end_time<=event.time){ fail({message:'End time must be after the start time.'}); $('msg').scrollIntoView({block:'center'}); button.disabled=false; return }

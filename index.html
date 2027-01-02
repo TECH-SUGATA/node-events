@@ -316,26 +316,59 @@ function keepTicket(code,name,ev){
   ticketButton();
 }
 function ticketButton(){
-  const n=myTickets().length, b=document.getElementById('myTicket');
+  const n=(accountTickets??myTickets()).length, b=document.getElementById('myTicket');
   if(!b)return;
   b.querySelector('span').textContent=n>1?`My tickets (${n})`:'My ticket';
   document.body.classList.add('has-ticket');
 }
-function openTickets(){
+// tickets saved in the account (needs tickets.sql and Firebase third-party auth in Supabase)
+let accountTickets=null; // null = not logged in, or not switched on yet
+async function asMember(fn,args){
+  try{
+    const token=await firebase.auth().currentUser.getIdToken();
+    const res=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
+    const text=await res.text(), body=text?JSON.parse(text):null;
+    return res.ok?{data:body,error:null}:{data:null,error:{message:body?.message||'Something went wrong. Please try again.'}};
+  }catch{ return {data:null,error:{message:'No connection. Please try again.'}} }
+}
+async function loadAccountTickets(){
+  let list=null;
+  if(window.firebase?.apps?.length&&firebase.auth().currentUser){
+    const {data,error}=await asMember('my_tickets');
+    if(!error&&Array.isArray(data)) list=data.map(t=>({code:t.code,name:t.name,canCancel:t.can_cancel,ev:{name:t.event_name,date:t.date,time:t.time,end_time:t.end_time,venue:t.venue}}));
+  }
+  accountTickets=list; ticketButton(); return list;
+}
+async function cancelTicket(t,button){
+  if(!button.dataset.sure){ button.dataset.sure=1; button.textContent='Tap again to cancel'; return }
+  button.disabled=true;
+  const {error}=await asMember('cancel_ticket',{p_code:t.code});
+  if(error){ button.textContent=error.message; return }
+  try{ localStorage.setItem('node-tickets',JSON.stringify(savedTickets().filter(x=>x.code!=t.code))) }catch{}
+  $('book').innerHTML='';
+  await openTickets(); if(view=='visit') await visit();
+}
+
+async function openTickets(){
   const box=document.getElementById('tickets'), list=box.querySelector('.list');
+  if(!box.open){ list.innerHTML='<p>Loading…</p>'; box.showModal() }
+  await loadAccountTickets();
   list.innerHTML='';
-  for(const t of myTickets()){
+  for(const t of accountTickets??myTickets()){
     const item=document.createElement('article');
     item.innerHTML=`<h3>${esc(t.ev.name)}</h3><p>${day(t.ev.date)}, ${when12(t.ev)}<br>${esc(t.ev.venue)}</p><div class="code-qr"></div><p><b>${esc(t.name)}</b><br>Ticket code: <b>${esc(t.code)}</b></p><button type="button">Download ticket</button>`;
     const q=item.querySelector('.code-qr');
     if(window.QRCode)new QRCode(q,{text:t.code,width:180,height:180}); else q.hidden=true;
     item.querySelector('button').onclick=()=>ticketImage(t.code,t.name,t.ev,q.querySelector('canvas'));
+    if(t.canCancel){
+      const cancel=document.createElement('button'); cancel.type='button'; cancel.className='alt drop'; cancel.textContent='Cancel ticket';
+      cancel.onclick=()=>cancelTicket(t,cancel); item.append(cancel);
+    }
     list.append(item);
   }
   if(!list.children.length) list.innerHTML=ticketOwner()===null
     ?'<article><h3>Log in to see your ticket</h3><p>Use the same account you booked with.</p><p><a href="login.html">Log in</a></p></article>'
-    :'<article><h3>No ticket on this device yet</h3><p>After you book a seat, your QR ticket is saved here.</p><p>Already booked? Give your name or phone number at the entrance.</p></article>';
-  box.showModal();
+    :'<article><h3>No ticket yet</h3><p>After you book a seat, your QR ticket is shown here.</p><p>Already booked? Give your name or phone number at the entrance.</p></article>';
 }
 
 function showTicket(code,name,ev){
@@ -567,8 +600,9 @@ document.addEventListener('submit',async e=>{
     const name=$('bn').value.trim(), $email=$('bm').value.trim(), ev=events.find(x=>x.id==e.target.dataset.id);
     const answers=Object.fromEntries([...e.target.querySelectorAll('[data-q]')].map(x=>[x.dataset.q,x.value.trim()]).filter(x=>x[1]));
     const who={p_event:+e.target.dataset.id,p_name:name,p_phone:$('bp').value,p_email:$('bm').value};
-    const {data,error}=Object.keys(answers).length?await db.rpc('register_event',{...who,p_details:answers}):await db.rpc('book_event',{...who,p_qty:1});
-    if(!fail(error)){ await visit(); if(ev.team_size>1)remember(data,$email); showTicket(data,name,ev) }
+    const [fn,args]=Object.keys(answers).length?['register_event',{...who,p_details:answers}]:['book_event',{...who,p_qty:1}];
+    const {data,error}=await loadAccountTickets()?await asMember(fn,args):await db.rpc(fn,args);
+    if(!fail(error)){ await loadAccountTickets(); await visit(); if(ev.team_size>1)remember(data,$email); showTicket(data,name,ev) }
   }else{
     const event={name:$('en').value,date:$('ed').value,time:readTime('s'),team_size:+$('xs').value,team_rules:$('xr').value.trim()||null,end_time:readTime('n'),mode:$('xm').value,link:$('xl').value.trim()||null,link_label:$('xn').value.trim()||null,about:$('xa').value.trim()||null,prizes:$('xp').value.trim()||null,instructions:$('xi').value.trim()||null,venue:$('ev').value,seats:+$('es').value};
     if(event.end_time&&event.end_time<=event.time){ fail({message:'End time must be after the start time.'}); $('msg').scrollIntoView({block:'center'}); button.disabled=false; return }
@@ -862,12 +896,13 @@ body.has-ticket{padding-bottom:84px}
 .tip{margin:0;font-size:13px;color:var(--muted)}
 #tickets article{margin-top:14px;padding:18px;border:1px dashed var(--line);border-radius:18px;overflow-wrap:anywhere}
 #tickets h3{margin:0}
+#tickets article button{margin:4px}
 .code-qr{width:204px;margin:12px auto;padding:12px;background:#fff;border-radius:12px}.code-qr img,.code-qr canvas{max-width:100%}
 </style>
 <script>
 document.getElementById('myTicket').onclick=openTickets;
 ticketButton();
-if(window.NODE_FIREBASE?.apiKey) member().then(()=>firebase.auth().onAuthStateChanged(ticketButton)).catch(()=>{});
+if(window.NODE_FIREBASE?.apiKey) member().then(()=>firebase.auth().onAuthStateChanged(loadAccountTickets)).catch(()=>{});
 </script>
 </body>
 </html>

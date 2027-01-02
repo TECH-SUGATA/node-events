@@ -246,7 +246,7 @@ async function book(id){
   try{ user=await member() }catch{ fail({message:'Could not check your login. Please try again.'}); $('msg').scrollIntoView({block:'center'}); return }
   if(!user){ location.href='login.html?book='+encodeURIComponent(id); return }
   bookForm(id);
-  $('bn').value=user.displayName||''; $('bm').value=user.email||''; $('bm').readOnly=!!user.email;
+  $('bn').value=user.displayName||''; $('bm').value=user.email||'';
 }
 // back from the login page: open the booking form that was asked for
 function resumeBooking(){
@@ -802,7 +802,6 @@ document.getElementById('mOut').onclick=async()=>{
 .one{display:grid;justify-items:center;padding:10px 16px;border:1px solid rgba(159,252,236,.35);border-radius:16px;font-size:11px;color:#b6c8c3}.one b{font:700 1.8rem/1.1 Sora,system-ui,sans-serif;color:#9ffcec}
 .seat form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:end;margin:0;padding:24px 28px 28px}
 .seat form label{display:grid;gap:6px;min-width:0;margin:0}.seat form input:not(.trap){width:100%;min-width:0;min-height:50px;border-radius:12px}
-.seat form input[readonly]{background:var(--raise);color:var(--muted)}
 .seat form .wide{grid-column:1/-1}
 .seat form button{width:100%;min-height:52px}.seat form small{display:block;margin-top:10px;text-align:center;color:var(--muted)}
 @media (max-width:560px){.seat form{grid-template-columns:minmax(0,1fr);padding:20px}.seat-head{padding:20px}}
